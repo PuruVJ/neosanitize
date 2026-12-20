@@ -351,7 +351,10 @@ import sanitize from 'neosanitize/legacy';
 	   its threads run on up past the top edge, fading in as they come down (the fade is in the
 	   picture) */
 	.ns-core {
-		--surface: calc((var(--ground-h) + 340px) * 0.385);
+		/* where the ground's top is, from the bottom of the hero. the ground picture (1440×810, its
+		   top about 502px down where the loom stands) is scaled to cover its box, so it grows with
+		   whichever of the box's width or height needs more */
+		--surface: max(100vw * 308 / 1440, (var(--ground-h) + 340px) * 308 / 810);
 		position: absolute;
 		right: 6%;
 		bottom: calc(var(--surface) + 2px);
