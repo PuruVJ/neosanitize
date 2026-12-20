@@ -330,19 +330,17 @@ body::after {
 	color: var(--ns-ink);
 	font-weight: 600;
 }
-/* the page you're on: a plain grey row. It doesn't slide between pages, so nothing streaks
-   across the sidebar while the page changes */
+/* the page you're on: a grey row with a clay edge. It slides to the new page as the page changes */
 .og-nav-chip {
 	border-radius: 0;
 	background: var(--ns-paper-2);
-	box-shadow: none;
-	view-transition-name: none;
+	box-shadow: inset 3px 0 var(--ns-clay);
 }
 .og-nav-chip::before {
 	display: none;
 }
-/* page changes swap at once, without a cross-fade, so old and new text never show on top of
-   each other */
+/* the page itself swaps at once, without a cross-fade, so old and new text never show on top of
+   each other. Only the sidebar marker moves */
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation: none;
@@ -417,6 +415,12 @@ body::after {
 .og-toc-list::before,
 .og-toc-item::before {
 	display: none;
+}
+
+/* a code block with no language has no label, but its copy buttons still sit in a strip at the
+   top, so it keeps the same room for the strip as the others */
+.og-body pre:not([data-lang]):not([data-file]) {
+	padding-top: calc(1rem + 2.3rem);
 }
 
 /* the phone's "on this page" */
@@ -735,4 +739,154 @@ body::after {
 }
 .ns-bench + .ns-bench {
 	margin-top: 2.5rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * A page with code: pairs. pairs.js cuts the page into sections; each one's words sit in the
+ * middle and its code sits in a darker column on the right, with "on this page" at the top of it.
+ * Narrower windows stack the code under the words.
+ * ------------------------------------------------------------------------- */
+:root {
+	--ns-code-w: 540px;
+}
+.og-pair {
+	border-top: 1px solid var(--ns-rule);
+}
+.og-pair:first-child {
+	border-top: 0;
+}
+.og-words > :first-child {
+	margin-top: 0;
+}
+.og-body .og-words h2 {
+	margin: 0 0 1rem;
+	padding: 0;
+	border-top: 0;
+}
+.og-pair:first-child .og-words > p:first-child {
+	font-size: 1.3rem;
+	line-height: 1.5;
+	color: var(--ns-ink-2);
+}
+.og-codes:empty {
+	display: none;
+}
+.og-codes pre {
+	margin: 0;
+	background: var(--ns-paper) !important;
+}
+@media (min-width: 1240px) {
+	.og-doc:has(.og-pair) {
+		grid-template-columns: minmax(0, 1fr) var(--ns-code-w);
+		grid-template-rows: min-content min-content min-content 1fr;
+		background: linear-gradient(
+			to left,
+			var(--ns-paper-2) calc(var(--ns-code-w) - 1px),
+			var(--ns-rule) 0 var(--ns-code-w),
+			transparent 0
+		);
+	}
+	.og-doc:has(.og-pair) .og-article {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-article > * {
+		grid-column: 1;
+		margin-inline: 3rem;
+		max-width: none;
+	}
+	.og-doc:has(.og-pair) .og-eyebrow {
+		grid-row: 1;
+		margin-top: 2.6rem;
+	}
+	.og-doc:has(.og-pair) .og-title {
+		grid-row: 2;
+	}
+	.og-doc:has(.og-pair) .og-summary {
+		grid-row: 3;
+	}
+	.og-doc:has(.og-pair) .og-article > :is(.og-body, .og-suggested, .og-pager, .og-doc-footer) {
+		grid-column: 1 / -1;
+		margin-inline: 0;
+	}
+	/* the body's sections sit straight on the page grid. The first section's words go right
+	   under the title, beside "on this page", and its code goes below the outline */
+	.og-doc:has(.og-pair) .og-body {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child > .og-words {
+		grid-column: 1;
+		grid-row: 3 / 6;
+		padding-top: 0.5rem;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child > .og-codes {
+		grid-column: 2;
+		grid-row: 5;
+		padding-top: 0.5rem;
+	}
+	.og-doc:has(.og-pair) .og-aside {
+		grid-column: 2;
+		grid-row: 1 / 5;
+		position: static;
+		max-height: 30rem;
+		overflow-y: auto;
+		border-left: 0;
+		padding: 2.6rem 1.75rem 1.5rem;
+		scrollbar-width: thin;
+	}
+	.og-doc:has(.og-pair) .og-toc {
+		position: static;
+		max-height: none;
+	}
+	.og-pair {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+	}
+	.og-words {
+		min-width: 0;
+		max-width: 46rem;
+		padding: 2.4rem 3rem 3rem;
+	}
+	.og-codes {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		padding: 2.4rem 1.75rem;
+	}
+	.og-codes:empty {
+		display: block;
+		padding: 0;
+	}
+	.og-codes > * {
+		margin: 0;
+	}
+	.og-doc:has(.og-pair) :is(.og-doc-footer, .og-suggested, .og-pager) {
+		margin: 0;
+		padding-inline: 3rem;
+		background: var(--ns-paper);
+		border-top: 1px solid var(--ns-rule);
+	}
+	.og-doc:has(.og-pair) .og-doc-footer {
+		padding-block: 1rem;
+	}
+}
+@media (max-width: 1239px) {
+	.og-codes {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin: 1.25rem 0 2.4rem;
+	}
+	.og-pair {
+		padding-top: 2.2rem;
+		margin-top: 2.2rem;
+	}
+	.og-pair:first-child {
+		padding-top: 0;
+		margin-top: 0;
+	}
 }
