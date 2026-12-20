@@ -1,51 +1,55 @@
 ---
-title: "Security model"
+title: "Security"
 redirect_from: security
 ---
 
-**Goal:** given untrusted HTML, produce output that is safe to insert into a trusted page, no script execution, no event handlers, no dangerous-scheme URLs, while preserving the markup you explicitly allow.
+You give neosanitize HTML you don't trust, and it gives you back HTML that's safe to put in your page. No scripts can run, there are no event handlers, and there are no `javascript:` style URLs. The markup you allowed stays.
 
-## Four guarantees (main engine)
+This page covers what the main engine promises, what it doesn't, and how to report a hole.
 
-1. **Deny-by-default.** Only allow-listed tags/attributes survive; everything else is dropped or unwrapped.
-2. **Inviolable baseline.** `<script>`, `on*` handlers, and dangerous-scheme URLs are stripped *even when the allow-list permits them*. Only `sanitizeUnsafe()` bypasses this, and even then the allow-list still applies.
-3. **Browser-faithful parse.** The tree we sanitize is the tree a browser builds (100% html5lib tokenizer conformance), so there is no parser-differential gap for an attacker to exploit between sanitize-time and render-time.
-4. **Reparse-stable output.** Sanitized output converges to a safe fixed point; re-parsing it does not resurrect dangerous constructs. This is continuously fuzz-tested, **20,000+ adversarial inputs, zero bypasses.**
+## What the main engine promises {#four-guarantees-main-engine}
 
-## Parser conformance & known divergences
+1. **Deny-by-default.** Only the tags and attributes you allowed stay. Everything else gets dropped or unwrapped.
+2. **A baseline you can't turn off by accident.** `<script>`, `on*` handlers and dangerous URLs get removed *even when your allow-list says yes*. Only `sanitizeUnsafe()` skips this, and even then your allow-list still applies.
+3. **It parses like a browser.** It sanitizes the same tree a browser would build, and it passes all of the html5lib tokenizer tests. So the sanitizer and the browser read the HTML the same way, and an attacker can't sneak something past one of them.
+4. **The output stays safe when parsed again.** If you sanitize the output and parse it again, nothing dangerous comes back. The fuzzer checks this on every run, with **20,000+ hostile inputs and zero bypasses** so far.
 
-The tokenizer passes **100%** of the html5lib tokenizer suite (6946/6946). Tree construction passes **~95.6%** of the html5lib tree-construction suite (ratcheted upward over time). The remaining divergences are all in *degenerate* constructs:
+## How close the parser is to the spec {#parser-conformance-known-divergences}
 
-- **Pathological adoption-agency cases**, deeply misnested formatting elements interleaved with tables and `<nobr>` (e.g. `<b><nobr>1<table><nobr></b>…`), the gnarliest corner of the spec's reconstruction algorithm.
-- **Bleeding-edge `<select>` parsing**, a couple of nested-`<select>`-with-formatting edge cases from the in-progress customizable-`<select>` spec changes.
-- A handful of foreign-content / DOCTYPE-serialization edge cases.
+The tokenizer passes **100%** of the html5lib tokenizer tests (6946/6946). Tree building passes **about 95.6%** of the html5lib tree-construction tests, and I only ever push that number up. The tests it still fails all use really broken HTML:
 
-None of these affect sanitization safety: on **every** such input the output is still safe and reparse-stable (verified by the fuzz). They are tree-*shape* differences on inputs no real document contains, not security gaps. If you have an input where the sanitized output is unsafe, that's a vulnerability, please report it (below).
+- **Hard adoption-agency cases.** Formatting tags misnested deep inside tables and `<nobr>`, like `<b><nobr>1<table><nobr></b>…`. This is the trickiest part of the spec.
+- **The new `<select>` parsing.** A couple of cases with nested `<select>` and formatting tags, from the customizable `<select>` changes that are still being written into the spec.
+- A few edge cases in SVG/MathML content and in how DOCTYPEs get written out.
 
-## In scope
+None of these make the output less safe. On every one of those inputs, the output is still safe and stays safe when parsed again, and the fuzzer checks this. They only change the *shape* of the tree, on HTML no real page has. If you find an input where the sanitized output is unsafe, that is a vulnerability, so please report it (see below).
 
-- Script execution via `<script>`, `on*` handlers, `javascript:` / `vbscript:` URLs, and non-image `data:` URLs.
-- **mutation-XSS / parser differentials**, output that is inert when *we* parse it but becomes dangerous when a *browser* re-parses it. The parser is verified against html5lib to match the browser, and output is fuzzed for reparse-stability.
-- CSS-vector injection via the `style` attribute (`expression()`, `url(javascript:)`, `behavior`, `-moz-binding`).
-- Scheme obfuscation in URLs (embedded tabs/newlines, control characters, mixed case, entity encoding), resolved with the platform URL parser, matching the browser.
+## What it protects against {#in-scope}
 
-## Out of scope
+- Scripts running through `<script>`, `on*` handlers, `javascript:` and `vbscript:` URLs, and non-image `data:` URLs.
+- **Mutation-XSS.** This is output that looks harmless to the sanitizer but turns dangerous when a *browser* parses it again. The parser is tested against html5lib so it reads HTML like the browser, and the output is fuzzed to check it doesn't change when parsed again.
+- CSS attacks through the `style` attribute (`expression()`, `url(javascript:)`, `behavior`, `-moz-binding`).
+- URL schemes hidden with tricks like tabs or newlines inside, control characters, mixed case or entities. These get read with the platform's URL parser, the same way the browser reads them.
 
-- Anything you opt into with `sanitizeUnsafe()` / `allowUnsafe: true`. That deliberately disables the baseline; you own the result.
-- Content correctness/styling, DoS from pathologically large input, and the security of *how* you insert the output (e.g. into an attribute or `<script>` context rather than as element content).
-- The `./legacy` engine's posture is, by design, **exactly** `sanitize-html`'s, it is a faithful port, so its security characteristics and configuration responsibilities are those of `sanitize-html`.
+## What it doesn't cover {#out-of-scope}
 
-## The strongest path: build a fragment
+- Anything you turn on with `sanitizeUnsafe()` or `allowUnsafe: true`. Those switch off the baseline on purpose, so what gets through is up to you.
+- Whether the content looks or is styled right.
+- Slowdowns from huge or deliberately nasty input.
+- Where *you* put the output. It's meant to go in as element content, not inside an attribute or a `<script>`.
+- The `./legacy` engine. It behaves **exactly** like `sanitize-html` on purpose, so it's as safe as `sanitize-html` is, and you have the same config to get right.
 
-The string output is safe, but the very strongest path skips serialization entirely. In the browser, `sanitizeToFragment()` builds DOM nodes directly from the sanitized tree, there is no serialize → re-parse round trip to worry about:
+## The safest way: build a fragment {#the-strongest-path-build-a-fragment}
+
+The string output is safe. But in the browser you can skip the string completely. `sanitizeToFragment()` builds DOM nodes straight from the sanitized tree, so the HTML never gets turned into a string and parsed again:
 
 ```ts
 const frag = sanitizer.sanitizeToFragment(untrustedHtml);
 container.replaceChildren(frag);
 ```
 
-## Reporting a vulnerability
+## Found a hole? Report it privately {#reporting-a-vulnerability}
 
-If you believe you've found a way to get a dangerous construct through the sanitizer in its default configuration, please report it **privately** (a GitHub security advisory, or email the maintainer with `[security]` in the subject), not in a public issue. Include the input, the configuration, the observed output, and why it's exploitable.
+If you think you've found a way to get something dangerous through the sanitizer with its default config, please report it **privately**. Open a GitHub security advisory, or email me with `[security]` in the subject. Please don't open a public issue. Send the input, the config, the output you got, and how it can be exploited.
 
-A "vulnerability" is output that, when inserted into a page and parsed by a browser, executes script or navigates to a dangerous scheme **despite the inviolable baseline** (i.e. without `sanitizeUnsafe()` / `allowUnsafe`). Allowing something your own allow-list explicitly permits is not a vulnerability.
+It counts as a vulnerability if the output, once put in a page, runs a script or goes to a dangerous URL **with the baseline on** (so without `sanitizeUnsafe()` or `allowUnsafe`). If your own allow-list allows something and it gets through, that's not a vulnerability.

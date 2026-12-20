@@ -7,18 +7,23 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"og": "node scripts/generate-og.mjs"
+		"og": "node scripts/generate-og.mjs",
+		"art": "node scripts/strata-art.mjs"
 	},
 	"dependencies": {
-		"@ogygia/content": "^0.15.1",
-		"ogygia": "^0.15.1"
+		"@ogygia/content": "^0.19.4",
+		"ogygia": "^0.19.4"
 	},
 	"devDependencies": {
-		"@fontsource-variable/inter": "^5.2.8",
+		"@fontsource-variable/instrument-sans": "^5.3.1",
+		"@fontsource/ibm-plex-mono": "^5.3.2",
+		"@resvg/resvg-js": "^2.6.2",
 		"@sveltejs/adapter-cloudflare": "^7.2.10",
 		"@sveltejs/kit": "^2.70.2",
 		"@sveltejs/vite-plugin-svelte": "^7.2.0",
 		"mdsvex": "^0.12.8",
+		"playwright-core": "1.65.1",
+		"sharp": "^0.35.6",
 		"shiki": "^4.4.1",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.4",

@@ -1,55 +1,57 @@
 ---
-title: "Architecture & design"
+title: "Design"
 redirect_from: design
 ---
 
-> **Working name.** A zero-dependency HTML sanitizer shipped as **two entry points in one package**:
-> `./legacy`, a byte-identical drop-in for `sanitize-html`; and `.` (main), a new, forward-looking,
-> browser-faithful engine. They share **no runtime code**.
+This is the design doc I wrote while planning the main engine. It covers what I wanted to build, why, what the research found, and what I decided along the way. I've left it mostly as it was, so some of it still reads like a plan.
+
+> A zero-dependency HTML sanitizer with **two entry points in one package**. `./legacy` gives the
+> exact same output as `sanitize-html`, so you can swap it in. `.` (main) is a new engine that reads
+> HTML the way a browser does. The two share **no runtime code**.
 
 ---
 
-## 1. Vision & positioning
+## 1. What it's for, and where it fits {#1-vision-positioning}
 
-**One-liner: `/legacy` is faithful to `sanitize-html`; `.` (main) is faithful to the browser.**
+`/legacy` copies what `sanitize-html` does, and `.` (main) copies what the browser does.
 
 | | `./legacy` | `.` (main) |
 |---|---|---|
-| What | byte-identical `sanitize-html` 2.17.5 port (today's code) | brand-new independent engine |
-| Role | adoption bridge, change one import, output provably identical | the flagship; where the product evolves |
-| Reach | universal (Node + browser), stable, frozen-but-for-parity-fixes | universal, deny-by-default, evolves freely (semver breaks OK) |
-| Security argument | **safety-by-equivalence** (≈2.8M-case differential fuzz vs original) | **safety-by-construction** (own threat model + XSS corpus) |
+| What | a port of `sanitize-html` 2.17.5 with the same output (today's code) | a new engine written from scratch |
+| Role | lets people switch by changing one import | the main engine, where new work happens |
+| Runs in | Node and the browser; only gets fixes that keep it matching | Node and the browser; deny-by-default; can make breaking changes |
+| Why it's safe | **it gives the same output as the original** (checked with ≈2.8M fuzzed inputs) | **its own threat model and XSS test set** |
 
-**Competitive frame.** `/legacy` bridges *from* `sanitize-html`. Main competes with **DOMPurify** (the client-side gold standard) but on ground DOMPurify can't hold: **universal + zero-dep + server-first, with no jsdom.**
+**Who it competes with.** `/legacy` is there to help people move *off* `sanitize-html`. Main goes up against **DOMPurify**, which is the best known one in the browser. But main also runs on the server with zero dependencies and no jsdom, and DOMPurify can't do that.
 
 ---
 
-## 2. Competitive landscape & evidence
+## 2. What's out there, and what the research says {#2-competitive-landscape-evidence}
 
-The deep-research pass (peer-reviewed security literature + primary sources, adversarially verified) confirms a **real, well-evidenced gap** on every axis. Summary of what each incumbent solves and doesn't:
+I spent a while reading peer-reviewed security papers and primary sources, and checked each claim. Each library below leaves a gap that the sources back up. This is what each one solves and what it doesn't:
 
 | Library | Parser | Safe where | Default posture | Key gap (evidenced) |
 |---|---|---|---|---|
-| **DOMPurify** | borrows the **real browser DOM** | client only | deny-by-default | server needs **jsdom** → security *and* resource liability (below) |
-| **sanitize-html** | htmlparser2 (custom, fast, lenient) | server-first | allow-list, permissive-ish | non-conformant parser → e.g. the `xmp` CVE below |
+| **DOMPurify** | borrows the **real browser DOM** | client only | deny-by-default | server needs **jsdom**, which costs security *and* resources (below) |
+| **sanitize-html** | htmlparser2 (custom, fast, forgiving) | mostly the server | allow-list, fairly loose | its parser doesn't follow the spec, e.g. the `xmp` CVE below |
 | **xss / js-xss** | custom | both | allow-list | ⚠ bundle/TS/tree-shaking under-verified, inspect before claiming |
 | **hast-util-sanitize** | none (operates on hast) | both (in unified) | allow-list (gh schema) | coupled to rehype/unified pipeline; not standalone string→string |
 | **insane / ultrahtml** | custom/minimal | both | varies | ⚠ specifics under-verified, inspect before claiming |
-| **native Sanitizer API** | the browser itself | client only | **deny-by-default, inviolable safe path** | browser-only, **not** a W3C standard yet, no server story |
+| **native Sanitizer API** | the browser itself | client only | **deny-by-default, with a safe path you can't turn off** | browser-only, **not** a W3C standard yet, nothing for the server |
 
-**The evidence that matters (verified, cited in §11):**
+**What the research found (sources in §12):**
 
-1. **mXSS is a *parsing differential*, and it's the dominant bypass class.** Cure53/CCS 2013 and Klein & Johns (IEEE S&P 2024) establish that sanitizers fail because *the sanitizer's idea of the HTML differs from the DOM the browser builds after serialize-then-reparse*, and "well-formed HTML is unambiguous" is **false**; only a browser-dependent subset survives the `innerHTML` round-trip. The WHATWG spec itself warns that serializing a fragment and re-parsing "will not return the original tree structure."
-2. **The landscape is broadly bypassable.** The 2024 study automatically bypassed **all but two of 11 sanitizers** across five languages, **6 of 11 even in their restrictive default config.** Only `sanitize-html` and `loofah` survived the *differential-bypass* dimension.
-3. **DOMPurify's server story is a documented liability** on two axes: **security**, updating DOMPurify doesn't update jsdom, and jsdom doesn't treat parsing differentials as security bugs, so bypasses persist (a real one hit Mozilla and Grafana); **resource**, a reproducible jsdom memory leak (heap ~87.5 MB→476.3 MB and latency ~0.32 ms→4.85 ms over 9k calls) the DOMPurify maintainer could not resolve.
-4. **Even the "safe" incumbent had a parser-conformance XSS.** `sanitize-html ≤ 2.17.3` had a default-config `<xmp>` raw-text bypass (CVE-2026-44990), markup inside `xmp` (a WHATWG RAWTEXT element) re-emitted as live HTML. *Our `/legacy` track already fixes this* (it includes `xmp` in `RAW_TEXT_TAGS` and default `nonTextTags`, with a regression test citing the advisory).
-5. **The native Sanitizer API defines the bar to match**: deny-by-default, and an **inviolable safe path**, `setHTML`/`parseHTML` strip XSS-unsafe markup *even if a developer allow-list permits it*; only the `*Unsafe` variants skip that. But it's browser-only and not yet standardized.
+1. **mXSS comes from two parsers disagreeing, and it's the most common way sanitizers get bypassed.** Cure53/CCS 2013 and Klein & Johns (IEEE S&P 2024) show that sanitizers fail because *the sanitizer's idea of the HTML is different from the DOM the browser builds after you serialize it and parse it again*. Even well-formed HTML can be read in more than one way. Only some of it comes back the same after a trip through `innerHTML`, and which part depends on the browser. The WHATWG spec itself warns that serializing a fragment and parsing it again "will not return the original tree structure."
+2. **Most sanitizers out there can be bypassed.** The 2024 study bypassed **all but two of 11 sanitizers**, automatically, across five languages. **6 of the 11 fell even in their strict default config.** Only `sanitize-html` and `loofah` held up against the *differential* bypasses.
+3. **DOMPurify on the server has two documented problems.** **Security:** updating DOMPurify doesn't update jsdom, and jsdom doesn't treat parser differences as security bugs, so bypasses stick around (a real one hit Mozilla and Grafana). **Resources:** there's a jsdom memory leak you can reproduce (heap ~87.5 MB→476.3 MB and latency ~0.32 ms→4.85 ms over 9k calls), and the DOMPurify maintainer couldn't fix it.
+4. **Even sanitize-html, which held up in that study, had an XSS because its parser didn't match the spec.** `sanitize-html ≤ 2.17.3` had a `<xmp>` raw-text bypass in its default config (CVE-2026-44990). Markup inside `xmp` (a WHATWG RAWTEXT element) came back out as live HTML. *Our `/legacy` engine already fixes this.* It includes `xmp` in `RAW_TEXT_TAGS` and in the default `nonTextTags`, with a regression test that cites the advisory.
+5. **The native Sanitizer API is the one to match.** It's deny-by-default, and it has a **safe path you can't turn off**. `setHTML`/`parseHTML` remove unsafe markup *even if your allow-list allows it*, and only the `*Unsafe` versions skip that. But it only exists in the browser, and it isn't a standard yet.
 
-**Honest scope gap:** the per-library specifics for `xss`, `hast-util-sanitize`, `insane`, `ultrahtml` (bundle size, ESM, TS types, CSS/URL, tree-shaking) were **not independently verified** in this pass, fill them in by direct package inspection before publishing any survey table.
+**What I didn't check:** the details for `xss`, `hast-util-sanitize`, `insane` and `ultrahtml` (bundle size, ESM, TS types, CSS/URL handling, tree-shaking) were **not checked on their own** in this pass. Fill them in by looking at the packages directly before publishing any comparison table.
 
 ---
 
-## 3. Architecture
+## 3. How it's put together {#3-architecture}
 
 - **One package, two entry points, zero shared runtime code.**
   ```jsonc
@@ -59,8 +61,8 @@ The deep-research pass (peer-reviewed security literature + primary sources, adv
   },
   "sideEffects": false
   ```
-- **Independence is load-bearing.** `/legacy`'s value is "provably identical to the audited original", any main code leaking in breaks that guarantee; and main must be free of legacy's parity quirks. A CI test fails if `src/main/` ↔ `src/legacy/` ever cross-import.
-- **Shared *spec data*, never shared *code*.** Both generate their entity table from `scripts/entities-whatwg.json` at build time, coupling to the WHATWG spec, not to each other.
+- **They have to stay apart.** `/legacy` is only useful because it matches the original exactly, and main code leaking in would break that. Main also shouldn't pick up the quirks legacy keeps only to match sanitize-html. A CI test fails if `src/main/` and `src/legacy/` ever import from each other.
+- **They share spec data, never code.** Both build their entity table from `scripts/entities-whatwg.json` at build time, so each one follows the WHATWG spec and not the other engine.
 
 ```
 src/
@@ -72,79 +74,80 @@ bench/                # 3-way: original vs legacy vs main
 
 ---
 
-## 4. The main engine
+## 4. The main engine {#4-the-main-engine}
 
-### 4.1 Browser-faithful parser, necessary foundation (not a silver bullet)
+### 4.1 A parser that matches the browser (needed, but not enough on its own) {#41-browser-faithful-parser-necessary-foundation-not-a-silver-bullet}
 
-**main's parser targets the browser's WHATWG HTML parser.** Matching it is the *necessary* foundation, it's what removes the parsing-differential that drives mXSS. Two corrections the research forced, both important:
+**Main's parser tries to match the browser's WHATWG HTML parser.** You *need* that, because parser differences are what cause mXSS. The research changed my plan in two ways:
 
-- **The floor MUST be a full, single-pass tree-construction parser, streaming/SAX/regex cannot be the security floor.** Klein & Johns prove a stream parser can *never* be spec-compliant: operations like **foster parenting** rearrange already-emitted nodes (`<table><div><tbody>` → `<div></div><table><tbody>`), so a streaming parser would have to invalidate prior output. Accurate HTML parsing is only possible in a single pass with full tree construction. Streaming may be an **opt-in subpath export**, never the core.
-- **Parser-faithfulness is necessary but NOT sufficient.** DOMPurify uses the *literal* browser DOM and was still bypassed repeatedly via **namespace/foreign-content confusion** (MathML/SVG integration points like `mtext`/`mglyph`) and re-contextualization. And `serialize → reparse` is provably non-idempotent; Chrome/Firefox/Safari parsers even differ from *each other*, so no static parser is byte-identical to every renderer. **So we target WHATWG conformance + defense-in-depth, and never market "mXSS solved."**
+- **The base has to be a full parser that builds the whole tree in one pass. Streaming, SAX or regex can't be what the security rests on.** Klein & Johns prove a streaming parser can *never* follow the spec. Steps like **foster parenting** move nodes that were already emitted (`<table><div><tbody>` → `<div></div><table><tbody>`), so a streaming parser would have to take back output it already gave you. You can only parse HTML accurately in a single pass that builds the full tree. Streaming can be an **opt-in subpath export**, but never the core.
+- **Matching the parser is needed, but NOT enough.** DOMPurify uses the *actual* browser DOM, and it still got bypassed again and again through **namespace and foreign-content confusion** (MathML/SVG integration points like `mtext`/`mglyph`) and by moving markup into a new context. On top of that, serializing and parsing again is provably not idempotent, and Chrome, Firefox and Safari's parsers even disagree *with each other*. So no single parser can match every browser exactly. **So I aim to follow the WHATWG spec and add more layers of defense on top, and I won't claim mXSS is solved.**
 
-Concretely:
-- **In-browser:** use native `DOMParser` (match-by-identity, and a builtin).
-- **Node:** own single-pass WHATWG tree-construction parser (tokenizer states + ~20 insertion modes + adoption agency + **SVG/MathML foreign content** + **RAWTEXT** handling, the exact places bypasses live).
-- **Has a hard oracle** (unlike the policy layer): html5lib-tests + headless `DOMParser` differential. `parse5` is the feasibility reference.
+In practice:
+- **In the browser:** use the browser's `DOMParser`. It matches because it *is* the browser.
+- **In Node:** my own single-pass WHATWG tree-building parser (tokenizer states, ~20 insertion modes, the adoption agency, **SVG/MathML content** and **RAWTEXT** handling, which is where bypasses tend to happen).
+- **The parser has tests to check it against**, which the policy layer doesn't: html5lib-tests plus a diff against headless `DOMParser`. `parse5` shows it can be done.
 
-### 4.2 Defense-in-depth (the second layer parser-parity requires)
+### 4.2 A second layer of defense {#42-defense-in-depth-the-second-layer-parser-parity-requires}
 
-Because parser-parity alone can't be sufficient:
-- **Prefer DOM/fragment output over a string** where possible, returning a `DocumentFragment` avoids the dangerous `serialize→reparse` round-trip entirely (this is *the* strongest mitigation).
-- **Reparse-stability guard**: for string output, optionally re-parse the result and diff the tree; instability = reject or report. Cheap, and it catches mutations parity misses.
-- **Inviolable unsafe-baseline** (see §5) so the policy layer can never re-introduce known-unsafe constructs.
+Matching the parser isn't enough on its own, so there's more:
+- **Prefer DOM or fragment output over a string** when you can. A `DocumentFragment` never gets turned into a string and parsed again, so that whole risk goes away. It's the strongest protection here.
+- **A reparse check.** For string output, you can parse the result again and compare the trees. If it changed, reject it or report it. It's cheap, and it catches changes that parser matching misses.
+- **A baseline you can't override** (see §5), so the policy layer can never bring back things known to be unsafe.
 
-### 4.3 Builtins-first, spec-compliant fallback
+### 4.3 Use what the platform has, and follow the spec where it doesn't {#43-builtins-first-spec-compliant-fallback}
 
 | Concern | Builtin (preferred) | Fallback (no universal builtin) |
 |---|---|---|
-| URL/scheme/host | **`URL` / `URL.canParse`** (universal) |, |
+| URL/scheme/host | **`URL` / `URL.canParse`** (universal) | none |
 | HTML parse | `DOMParser` (browser) | own single-pass WHATWG parser (Node) |
 | CSS | CSSOM (browser) | own CSS-Syntax-L3 parser |
-| Sanitize hardening | native Sanitizer API (browser, optional defense-in-depth) |, |
-| Encoding | `TextEncoder/Decoder` (universal) |, |
+| Sanitize hardening | native Sanitizer API (browser, optional defense-in-depth) | none |
+| Encoding | `TextEncoder/Decoder` (universal) | none |
 
 ---
 
-## 5. Feature set (on top of perf & correctness)
+## 5. Features (on top of speed and correctness) {#5-feature-set-on-top-of-perf-correctness}
 
-### v1, must-have (tight, safe, differentiated)
+### v1: what it has to have {#v1-must-have-tight-safe-differentiated}
 
-A sanitizer's v1 must be **safe before featureful**.
+For v1, being safe comes before having lots of features.
 
-- **Full single-pass WHATWG tree-construction parser** (native in browser; conformant own in Node), the only mandatory floor.
-- **Deny-by-default engine** with an **inviolable always-unsafe baseline**, even if a developer allow-lists `<script>`/`onclick`/`javascript:`, the baseline still strips it; an explicit `sanitizeUnsafe()` (mirroring `setHTMLUnsafe`) is the only escape hatch. This kills the #1 misconfiguration footgun.
-- **Correct foreign-content (SVG/MathML) + RAWTEXT (`xmp`/`style`/`textarea`/…) handling**, where real bypasses live.
-- Curated **presets**: `none` (text), `basic`, `ugc`, `markdown`.
-- **Typed core API**: `sanitize(html, policy)` + a `Sanitizer` builder.
-- **URL safety** via native `URL`.
-- **CSS**: conservative safe-subset allow-list (off by default, opt-in).
-- **Output targets**: `string` (default), **`DocumentFragment`** (round-trip-free, safest), plain `text`, `TrustedHTML`.
-- **Report mode (basic)**, `{ html, removed: [{ kind, name, reason }] }`. Headline transparency feature.
-- **Safety extras**: auto-`rel="noopener noreferrer"` on `target=_blank`; nesting/size **DoS limits**.
-- **Verification harness** (makes v1 *trustworthy*, non-negotiable): html5lib-tests, headless-browser differential fuzz, **XSS/mXSS corpus** (cure53/PortSwigger/OWASP), idempotence + reparse-stability.
+- **A full WHATWG parser that builds the tree in one pass** (the browser's own in the browser, mine in Node). This is the one part that can't be skipped.
+- **A deny-by-default engine** with a **baseline that always strips unsafe things**. Even if a developer allows `<script>`/`onclick`/`javascript:`, the baseline still removes it. An explicit `sanitizeUnsafe()` (copying `setHTMLUnsafe`) is the only way around it. That stops the most common way people set up a sanitizer wrong.
+- **Correct handling of SVG/MathML content and RAWTEXT (`xmp`/`style`/`textarea`/…)**, because that's where real bypasses have happened.
+- Hand-picked **presets**: `none` (text), `basic`, `ugc`, `markdown`.
+- **A typed core API**: `sanitize(html, policy)` plus a `Sanitizer` builder.
+- **URL safety** through the native `URL`.
+- **CSS**: a careful allow-list of a safe subset (off by default, opt-in).
+- **Output types**: `string` (default), **`DocumentFragment`** (never parsed again, so safest), plain `text`, `TrustedHTML`.
+- **Report mode (basic)**: `{ html, removed: [{ kind, name, reason }] }`, so you can see what got removed.
+- **Extra safety**: auto `rel="noopener noreferrer"` on `target=_blank`, and **DoS limits** on nesting and size.
+- **A test harness**, which isn't optional, because it's how you know v1 is safe: html5lib-tests, a fuzz diff against a headless browser, an **XSS/mXSS corpus** (cure53/PortSwigger/OWASP), and checks for idempotence and reparse-stability.
 
-### Later (v1.x / v2)
+### Later (v1.x / v2) {#later-v1x-v2}
 
-- Built-in transforms (`url.rewrite()`, `link.external()`, `proxyImages()`); preset `extend`/compose; `email` + editor-output presets (TipTap/ProseMirror/Quill/Lexical).
-- **Streaming** via a Web-Streams `TransformStream`, **opt-in subpath only, never the floor.**
-- Per-category disposition (strip / escape / keep-text / **throw**); rich report (line/col), `onRemoved` telemetry, `isClean()` / `diff()`.
-- Native Sanitizer API defense-in-depth; CSSOM fast-path in-browser.
-- **No first-party framework packages** (decided): `sanitize()` is already a one-liner in `{@html}`/`dangerouslySetInnerHTML`/`v-html`, so per-framework wrappers are pure sugar + maintenance tax. Instead, make DOM/fragment output first-class in core and *document* the framework patterns, especially the round-trip-free fragment path (a ~5-line action/ref), which is *safer* than `{@html sanitize(x)}` because it skips the serialize→reparse step.
+- Built-in transforms (`url.rewrite()`, `link.external()`, `proxyImages()`); preset `extend`/compose; `email` presets and presets for editor output (TipTap/ProseMirror/Quill/Lexical).
+- **Streaming** through a Web Streams `TransformStream`, **as an opt-in subpath only, never the base.**
+- A choice per category of what to do (strip / escape / keep-text / **throw**); a richer report (line/col), `onRemoved` telemetry, `isClean()` / `diff()`.
+- The native Sanitizer API as an extra layer of defense; a CSSOM fast path in the browser.
+- **No official framework packages** (decided). `sanitize()` already fits in one line in `{@html}`/`dangerouslySetInnerHTML`/`v-html`, so a wrapper per framework only saves a few characters and adds more to maintain. Instead, the core supports DOM and fragment output well, and the docs show how to use them in each framework. The fragment version (a ~5-line action or ref) is *safer* than `{@html sanitize(x)}`, because the HTML never gets turned into a string and parsed again.
 
-### Honest positioning
+### What's actually different {#honest-positioning}
 
-Table stakes (DOMPurify has these, *not* the wedge): output targets, hooks, TrustedTypes.
-Genuine differentiation vs *both* incumbents: **true isomorphism with zero deps (no jsdom), report mode, curated/versioned presets, the typed composable API, the inviolable baseline, and streaming.**
+DOMPurify also has output types, hooks and TrustedTypes, so those don't make neosanitize different.
+
+These things do, compared with both DOMPurify and sanitize-html: **it runs on the server and in the browser with zero dependencies (no jsdom), it has report mode, versioned presets, a typed API you can build on, a baseline you can't override, and streaming.**
 
 ---
 
-## 6. Tree-shakeability architecture (pay-for-what-you-use)
+## 6. Only pay for what you use {#6-tree-shakeability-architecture-pay-for-what-you-use}
 
-The resolution of "comprehensive *and* small": **comprehensive in capability, minimal in what you bundle.** DOMPurify is monolithic; you won't be.
+How do you have lots of features and stay small? You only bundle the features you actually use. DOMPurify ships as one big file. I didn't want that here.
 
-- **`"sideEffects": false`** + pure, side-effect-free modules so bundlers drop everything unused.
-- **The parser is the only floor.** Everything above it is droppable: each preset, the CSS engine, URL-rewriting, report mode, streaming, transforms.
-- **Subpath exports** so consumers pull only what they import:
+- **`"sideEffects": false`** and modules with no side effects, so bundlers drop everything you don't use.
+- **The parser is the only part you always get.** Presets, the CSS engine, URL rewriting, report mode, streaming and transforms can all be left out.
+- **Subpath exports**, so you only pull in what you import:
   ```
   neosanitize                 # core engine + sanitize()
   neosanitize/presets         # all curated presets (import * as presets)
@@ -153,22 +156,22 @@ The resolution of "comprehensive *and* small": **comprehensive in capability, mi
   neosanitize/report          # removal tracking
   neosanitize/stream          # Web-Streams wrapper
   ```
-- **Functional, opt-in features**: report/CSS/url-rewrite are functions you import and pass into a policy, never referenced unless used, so the bundler omits them.
-- **Target:** a strict `sanitize(html, presets.none)` pulls in *parser + minimal policy only*, no CSS, no URL-rewrite, no report, no streaming, no other presets.
+- **Opt-in features are functions.** Report, CSS and URL rewriting are functions you import and pass into a policy. If you don't use them, nothing points at them, and the bundler leaves them out.
+- **The goal:** a strict `sanitize(html, presets.none)` pulls in *only the parser and a minimal policy*. No CSS, no URL rewriting, no report, no streaming, no other presets.
 
 ---
 
-## 7. Security model
+## 7. The security model {#7-security-model}
 
-- **Grounded in the literature** (not vibes): the threat model is parsing-differential / mXSS (Cure53 2013; Klein & Johns 2024), namespace/foreign-content confusion (PortSwigger; Sonar mXSS cheatsheet), RAWTEXT mishandling (sanitize-html `xmp` CVE), URL/scheme injection, CSS injection, and DoS.
-- **Deny-by-default + inviolable unsafe-baseline** (mirrors the native `setHTML` safe path).
-- **Necessary-but-not-sufficient discipline**: parser-parity is the foundation; it is *paired* with defense-in-depth (DOM-output, reparse-stability, baseline), never sold as a complete cure.
-- **Invariants, verified not asserted**: idempotence (`sanitize∘sanitize = sanitize`) and reparse-stability.
-- The **policy layer has no oracle**, its proof is the threat model + XSS corpus.
+- **It's based on the research.** The threats are: parser differences and mXSS (Cure53 2013; Klein & Johns 2024), namespace and foreign-content confusion (PortSwigger; Sonar mXSS cheatsheet), mishandled RAWTEXT (the sanitize-html `xmp` CVE), URL and scheme injection, CSS injection, and DoS.
+- **Deny-by-default plus a baseline you can't override** (copying the native `setHTML` safe path).
+- **Matching the parser is the base, but not enough.** It comes with more defenses (DOM output, reparse-stability, the baseline), and I never call it a full fix.
+- **The rules get tested:** sanitizing twice gives the same result as once (`sanitize∘sanitize = sanitize`), and the output doesn't change when parsed again.
+- **There's no official test suite for the policy layer.** It gets checked against the threat model and the XSS test set instead.
 
 ---
 
-## 8. Verification strategy (how every claim is proven)
+## 8. How each claim gets proven {#8-verification-strategy-how-every-claim-is-proven}
 
 | Claim | Proof |
 |---|---|
@@ -181,34 +184,34 @@ The resolution of "comprehensive *and* small": **comprehensive in capability, mi
 
 ---
 
-## 9. Decisions log
+## 9. What I decided, and when {#9-decisions-log}
 
-- **2026-06-21**, Publish dual-track (`/legacy` + `.` main), neotraverse-style, **no shared runtime code**.
-- **2026-06-21**, `/legacy` = current code (frozen-but-for-parity-fixes). `.` main = new, independent, breaks-allowed.
-- **2026-06-21**, main target = **"Universal own engine"** (runs in Node too; builtins where they help; own portable parser).
-- **2026-06-21**, main's parser must match the browser's WHATWG parser **and be full single-pass tree-construction** (streaming can't be the floor, Klein & Johns 2024).
-- **2026-06-21**, Adopt **inviolable unsafe-baseline** (allow-lists can't re-introduce known-unsafe) + **DOM-output/reparse-stability defense-in-depth**, because parser-parity is necessary-not-sufficient.
+- **2026-06-21**: Publish two tracks (`/legacy` + `.` main), the way neotraverse does it, with **no shared runtime code**.
+- **2026-06-21**: `/legacy` is the current code, and only gets fixes that keep it matching sanitize-html. `.` main is new, separate, and allowed to make breaking changes.
+- **2026-06-21**: Main gets **its own engine that runs everywhere**. It runs in Node too, uses built-in APIs where they help, and has its own parser.
+- **2026-06-21**: Main's parser has to match the browser's WHATWG parser **and build the full tree in a single pass** (streaming can't be the base, per Klein & Johns 2024).
+- **2026-06-21**: Adopt a **baseline you can't override** (allow-lists can't bring back things known to be unsafe), plus **DOM output and reparse-stability as more layers of defense**, because matching the parser is needed but not enough.
 
-## 10. Open questions
+## 10. Open questions {#10-open-questions}
 
-- **Browser parse path**: native `DOMParser` (match-by-identity, two code paths) vs own-parser-everywhere (one path, simpler consistency)?
-- **Conformance target**: html5lib-tests + headless-browser differential, accept WHATWG conformance (not bit-for-bit to any single engine, which is impossible)?
-- **Second defense layer**: make `DocumentFragment` output the recommended default (no reparse) and string output the convenience? Add a post-sanitize reparse-diff in report mode?
-- **Is there a zero-dep single-pass WHATWG *tree-construction* reference to model against** (parse5's algorithm port) or is it from scratch?
-- Per-competitor matrix gaps (`xss`, `hast-util-sanitize`, `insane`, `ultrahtml`), verify by direct package inspection.
-- npm name; publish prereqs: **MIT attribution** for `sanitize-html` (vendored tests), `SECURITY.md` + disclosure, measured bundle-size delta.
+- **How to parse in the browser**: the native `DOMParser` (matches because it is the browser, but means two code paths), or my own parser everywhere (one path, simpler to keep consistent)?
+- **What counts as conformant**: html5lib-tests plus a headless-browser diff, accepting WHATWG conformance (and not bit-for-bit with any one browser, which is impossible)?
+- **The second layer of defense**: make `DocumentFragment` output the recommended default (no parsing again), with string output as the convenient option? Add a reparse diff after sanitizing in report mode?
+- **Is there a zero-dependency, single-pass WHATWG *tree-building* reference to model it on** (a port of parse5's algorithm), or is it from scratch?
+- The gaps in the competitor table (`xss`, `hast-util-sanitize`, `insane`, `ultrahtml`): check them by looking at the packages directly.
+- npm name, and what's needed before publishing: **MIT attribution** for `sanitize-html` (vendored tests), `SECURITY.md` and a disclosure process, and a measured bundle-size difference.
 
-## 11. Roadmap / sequencing
+## 11. Roadmap {#11-roadmap-sequencing}
 
 1. **Design doc** (this) ✓
-2. **Scaffold** the split, move `src/index.ts` → `./legacy`, add `.` skeleton, two build targets, import-boundary guard, 3-way bench. (No behavior change; current 216 tests stay green.)
-3. **Parser**, single-pass WHATWG tree construction, built against html5lib-tests + `DOMParser` differential.
-4. **Deny-by-default core + inviolable baseline + presets + typed API.**
-5. **URL / CSS / report mode / DoS limits / DOM-output + reparse-stability.**
-6. **Verification harness** (mXSS corpus, invariants) in CI.
-7. Later features per §5.
+2. **Scaffold** the split: move `src/index.ts` to `./legacy`, add a `.` skeleton, two build targets, the import-boundary guard, and the 3-way bench. (No behavior change; the current 216 tests stay green.)
+3. **Parser**: single-pass WHATWG tree building, built against html5lib-tests plus a `DOMParser` diff.
+4. **Deny-by-default core, the baseline you can't override, presets, and the typed API.**
+5. **URL / CSS / report mode / DoS limits / DOM output + reparse-stability.**
+6. **Test harness** (mXSS corpus, invariants) in CI.
+7. Later features, as in §5.
 
-## 12. Sources (verified)
+## 12. Sources (checked) {#12-sources-verified}
 
 - Heiderich et al., *mXSS Attacks* (Cure53 / ACM CCS 2013), https://cure53.de/fp170.pdf
 - Klein & Johns, *Parse Me, Baby, One More Time: Bypassing HTML Sanitizers via Parsing Differentials* (IEEE S&P 2024), https://www.ias.cs.tu-bs.de/publications/parsing_differentials.pdf

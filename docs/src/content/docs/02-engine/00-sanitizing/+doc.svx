@@ -3,7 +3,7 @@ title: "Sanitizing"
 redirect_from: sanitizing
 ---
 
-The main engine (`neosanitize`) is **class-only by design**. You build a `Sanitizer` once, which compiles the policy, and reuse it for every call. This page covers everything you can do with it.
+With the main engine (`neosanitize`) you build a `Sanitizer` once and reuse it for every call. Building it compiles your policy, so the calls after that are cheap. This page goes through everything it can do.
 
 ```ts
 import { Sanitizer } from 'neosanitize';
@@ -13,11 +13,11 @@ s.sanitize('<p>see <a href="/docs" onclick="x()">docs</a><iframe></iframe></p>')
 // → '<p>see <a href="/docs">docs</a></p>'
 ```
 
-Everything not allow-listed is removed, **deny-by-default**.
+Anything you didn't allow gets removed (people call that deny-by-default).
 
-## Presets {#presets}
+## Start from a preset {#presets}
 
-Curated, ready-to-use policies, all under the single `neosanitize/presets` entry. The convention is a namespace import:
+Presets are ready-made policies. They all live in `neosanitize/presets`, and I like importing them as a namespace:
 
 ```ts
 import * as presets from 'neosanitize/presets';
@@ -31,9 +31,9 @@ import * as presets from 'neosanitize/presets';
 | `ugc` | user-generated content (comments, posts) |
 | `markdown` | the HTML a Markdown renderer emits |
 
-## Refining a policy {#refining}
+## Change what's allowed {#refining}
 
-Start from a preset (or a partial policy) and adjust with the builder:
+Start from a preset (or part of a policy) and change it with the builder:
 
 ```ts
 const s = Sanitizer.builder(presets.basic)
@@ -43,11 +43,11 @@ const s = Sanitizer.builder(presets.basic)
   .build();
 ```
 
-`'*'` allows an attribute on any tag: `attrs: { '*': ['class'] }`.
+`'*'` allows an attribute on every tag: `attrs: { '*': ['class'] }`.
 
-## Dynamic tags {#dynamic-tags}
+## Tags that follow a pattern {#dynamic-tags}
 
-When the tag set follows a convention rather than a fixed list (custom elements like `ui-*` / `wc-*`, web components, a design-system prefix), pass a `RegExp` or predicate to `allow` instead of a name. Use `'*'` to allow any attribute on matched tags:
+Sometimes you can't list every tag, because they follow a naming rule instead. Think custom elements like `ui-*` or `wc-*`, web components, or a design system's prefix. For those, give `allow` a `RegExp` or a function instead of a name. Add `'*'` to allow any attribute on the tags that match:
 
 ```ts
 const s = Sanitizer.builder(ugc)
@@ -56,11 +56,11 @@ const s = Sanitizer.builder(ugc)
   .build();
 ```
 
-This is compiled once, not evaluated per call. A matched tag is resolved on first sight and memoized, so repeated tags stay O(1). The inviolable baseline still applies to matched tags: a `<ui-link onclick=... href="javascript:...">` keeps neither the handler nor the URL.
+These get compiled once too. The first time a tag shows up, the answer gets worked out and remembered, so the next time that tag shows up it's O(1). The safe baseline still applies to these tags, so a `<ui-link onclick=... href="javascript:...">` loses both the handler and the URL.
 
-## Transforming attributes {#transforming-attributes}
+## Change attribute values {#transforming-attributes}
 
-For attribute logic that isn't a simple allow/deny, register a `transformAttribute` hook. It runs on every allow-listed attribute and returns a new value, `null` to drop it, or `undefined` to leave it:
+When allow and deny aren't enough for an attribute, add a `transformAttribute` hook. It runs on every allowed attribute. Return a new value to change it, `null` to drop it, or `undefined` to leave it alone:
 
 ```ts
 const s = Sanitizer.builder(ugc)
@@ -70,13 +70,13 @@ const s = Sanitizer.builder(ugc)
   .build();
 ```
 
-The hook can rewrite or drop, but its result is re-checked by the baseline, so it can never reintroduce an `on*` handler or a dangerous-scheme URL. It also only sees allow-listed attributes, so it can't resurrect a denied one. Multiple hooks compose in order.
+The hook can change or drop a value, but the baseline checks whatever it returns. So a hook can never sneak an `on*` handler or a dangerous URL back in. It also only sees attributes you allowed, so it can't bring back one you denied. If you add more than one hook, they run in order.
 
-> Stripping all `on*` event handlers needs no hook. The baseline already removes them (and `javascript:` / `vbscript:` / non-image `data:` URLs) by default, on every tag, regardless of the allow-list.
+> You don't need a hook to strip `on*` event handlers. The baseline already removes them on every tag, whatever your allow-list says. It removes `javascript:`, `vbscript:` and non-image `data:` URLs too.
 
-## Deriving a sanitizer {#extend}
+## Make a variant of a sanitizer {#extend}
 
-A common setup is one shared `Sanitizer` built at startup and reused everywhere, with one or two call sites that need a little extra. `toExtended` derives a variant from an existing instance without re-declaring the base policy. Like `Array.prototype.toSorted`, it returns a new sanitizer and never mutates the original:
+A common setup is one shared `Sanitizer`, built when your app starts and used everywhere. Then one or two places need a little more. `toExtended` makes a variant from the one you have, so you don't have to write the base policy out again. It works like `Array.prototype.toSorted`. You get a new sanitizer back, and the original stays the same.
 
 ```ts
 // shared, built once
@@ -87,9 +87,9 @@ const withComponents = sanitizer.toExtended((b) => b.allow(/^(ui|wc)-/, '*'));
 withComponents.sanitize(input);
 ```
 
-The derived sanitizer inherits the base tags, attributes, matchers, hooks, and parser, then applies whatever you add in the callback, and compiles once like any other.
+The new sanitizer gets the base's tags, attributes, matchers, hooks and parser, adds whatever you put in the callback, and compiles once like any other.
 
-## Output targets {#output-targets}
+## Pick what you get back {#output-targets}
 
 ```ts
 s.sanitize(html); // → string (the default)
@@ -99,9 +99,9 @@ s.sanitizeToTrustedHTML(html); // → TrustedHTML when Trusted Types is availabl
 s.sanitizeTo(html, sink); // → streams the result to a sink (no return value)
 ```
 
-### Streaming output {#streaming}
+### Stream the output {#streaming}
 
-`sanitizeTo(html, sink, opts?)` writes the **same bytes** as `sanitize()` incrementally instead of building one result string, for large documents and for piping straight to a response or file. The sink is a callback or any object with a Node-style `write(chunk)`:
+`sanitizeTo(html, sink, opts?)` writes the same bytes as `sanitize()`, but a piece at a time instead of as one big string. That helps with big documents, or when you want to write straight into a response or a file. The sink can be a callback, or any object with a Node-style `write(chunk)`:
 
 ```ts
 s.sanitizeTo(html, (chunk) => res.write(chunk));    // callback
@@ -109,11 +109,11 @@ s.sanitizeTo(html, res);                            // HTTP response / fs write 
 s.sanitizeTo(html, sink, { chunkSize: 64 * 1024 }); // tune flush size (default 16 KB)
 ```
 
-Fragments are batched into ~`chunkSize`-character writes, the same inviolable baseline applies, and it's synchronous: the whole input is parsed first (a faithful tree is required), so it streams *output*, not input.
+Pieces get grouped into writes of about `chunkSize` characters, and the same safe baseline applies. It's synchronous, though. It has to parse the whole input first to build the tree right, so only the output comes out in pieces.
 
-## Report mode {#report-mode}
+## See what got removed {#report-mode}
 
-See exactly what was removed and why, for audits, debugging, or telemetry:
+If you want to know what got removed and why, maybe for debugging or for your logs, use `sanitizeWithReport`:
 
 ```ts
 const { html, removed } = s.sanitizeWithReport('<a href=javascript:alert(1) onclick=x>y</a>');
@@ -124,19 +124,26 @@ const { html, removed } = s.sanitizeWithReport('<a href=javascript:alert(1) oncl
 // ]
 ```
 
-## The inviolable safe baseline {#safe-baseline}
+## What always gets removed {#safe-baseline}
 
-Even if your allow-list permits them, the baseline **always** strips `<script>`, `on*` event handlers, `javascript:` / `vbscript:` / non-image `data:` URLs (including in `xlink:href` and SVG `<animate>` / `<set>` values), and `<iframe srcdoc>`, mirroring the browser's native `setHTML()`. The only escape hatch is explicit and named to make that obvious:
+Some things get removed even when your allow-list says yes. I call this the safe baseline. It always removes:
+
+- `<script>`
+- `on*` event handlers
+- `javascript:`, `vbscript:` and non-image `data:` URLs (including in `xlink:href` and in SVG `<animate>` / `<set>` values)
+- `<iframe srcdoc>`
+
+It's the same list the browser's own `setHTML()` removes. If you really need to skip it, there's `sanitizeUnsafe`, named after the browser's `setHTMLUnsafe`:
 
 ```ts
 s.sanitizeUnsafe(html); // skips the baseline (mirrors setHTMLUnsafe); the allow-list still applies
 ```
 
-See the [security model](/reference/security) for the full set of guarantees.
+The [security page](/reference/security) lists every guarantee.
 
-## Browser build (~3 KB) {#browser-build}
+## The ~3 KB browser build {#browser-build}
 
-In the browser you don't need to ship an HTML parser, the platform already has one. The package's `browser` export condition automatically routes bundlers (Vite, esbuild, webpack, Rollup) to a build that parses with the native `DOMParser` and runs the **same** policy engine. Same `Sanitizer` API, **zero parser bytes**:
+In the browser you don't need to ship an HTML parser, because the browser already has one. The package has a `browser` export condition, so bundlers (Vite, esbuild, webpack, Rollup) pick a build that parses with the browser's `DOMParser` by themselves. It's the same policy engine with the same `Sanitizer` API, without a parser inside:
 
 ```ts
 import { Sanitizer } from 'neosanitize'; // resolves to the browser build in a bundler
@@ -147,4 +154,4 @@ import { Sanitizer } from 'neosanitize'; // resolves to the browser build in a b
 | `.` browser | ~3.2 KB | **~2.9 KB** | native `DOMParser`, no bundled parser |
 | `.` Node / default | ~27 KB | ~23 KB | bundled WHATWG parser + full entity table |
 
-Because parsing is the browser's own, the browser build is byte-for-byte what the user's browser would build, which closes parser-differential / mutation-XSS gaps by construction.
+And because the browser does the parsing, the tree is exactly what the user's browser would build. Mutation-XSS attacks need the sanitizer and the browser to read the same HTML in different ways. In the browser build both of them use the browser's parser, so they can't.

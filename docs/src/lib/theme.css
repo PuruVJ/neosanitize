@@ -1,825 +1,886 @@
 /**
- * neosanitize docs: "readable brutalism" (the neotraverse docs theme) on ogygia's docs shell,
- * with the accent retuned from emerald to VIOLET and the neutrals shifted cool. Rounded surfaces +
- * hard offset shadows + mono uppercase LABELS + concrete grunge + the §-divider.
+ * neosanitize's look: paper blocks split by thin ink rules, edge to edge, a small mono label on
+ * top of each block, a big condensed headline face over a quiet sans body, and one picture (a
+ * slice of ground that turns rain into spring water) on the homepage and at the foot of every page.
  *
- * ogygia's theme.css and shell.css live in `@layer ogygia`, so every unlayered rule here wins
- * without !important. The palette is the `--ns-*` tokens; the `--og-*` tokens the shell paints
- * with are mapped from them once, so dark mode only has to switch `--ns-*`.
+ * ogygia's theme.css and shell.css live in `@layer ogygia`, so every rule here wins without
+ * !important. The palette is the `--ns-*` tokens; the `--og-*` tokens the shell paints with are
+ * set from them once, so dark mode only has to switch `--ns-*`.
  */
 
 /* ---------------------------------------------------------------------------
- * Tokens
+ * Tokens: paper and ink, plus the colours of the ground
  * ------------------------------------------------------------------------- */
 :root {
-	--ns-radius: 0.625rem;
-	--ns-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-	--ns-mono: ui-monospace, 'SF Mono', 'Menlo', 'Cascadia Code', 'Fira Code', monospace;
+	--ns-sans: 'Instrument Sans Variable', 'Instrument Sans', 'Instrument Fallback', Arial, sans-serif;
+	--ns-mono: 'IBM Plex Mono', 'Plex Mono Fallback', ui-monospace, Menlo, monospace;
 
-	/* violet brand */
-	--ns-brand-1: oklch(0.55 0.19 300);
-	--ns-brand-2: oklch(0.62 0.21 300);
-	--ns-brand-3: oklch(0.69 0.2 300);
-	--ns-brand-soft: oklch(0.7 0.18 300 / 0.14);
-	--ns-on-brand: oklch(0.13 0.06 300);
-	/* the bench charts paint with this */
-	--ns-brand: var(--ns-brand-1);
-
-	/* cool-neutral light surfaces (faint purple tint) */
-	--ns-bg: oklch(0.99 0.004 300);
-	--ns-bg-alt: oklch(0.965 0.006 300);
-	--ns-bg-soft: oklch(0.96 0.008 300);
-	--ns-bg-elv: oklch(1 0 0);
-	--ns-text-1: oklch(0.22 0.015 300);
-	--ns-text-2: oklch(0.44 0.013 300);
-	--ns-text-3: oklch(0.58 0.012 300);
-	--ns-divider: oklch(0.22 0.01 300 / 0.12);
-	--ns-border: oklch(0.22 0.01 300 / 0.16);
-	--ns-gutter: oklch(0.9 0.008 300);
-	--ns-chrome: oklch(0.99 0.004 300 / 0.8);
-
-	/* brutalist depth: ink offset stamp */
-	--br-border: 2px solid var(--ns-border);
-	--br-shadow: 4px 4px 0 0 oklch(0.22 0.02 300 / 0.18);
-	--br-shadow-card: 8px 8px 0 0 oklch(0.22 0.02 300 / 0.22);
-	--br-shadow-hover: 6px 6px 0 0 var(--ns-brand-1);
-	--br-card-border: 2px solid var(--ns-border);
-	--br-card-lift: translate(-3px, -3px);
-	--br-btn-alt-sweep: var(--ns-brand-2);
-
-	--ns-hero-name: linear-gradient(100deg, oklch(0.56 0.2 300), oklch(0.52 0.18 272));
-	--ns-hero-glow: linear-gradient(135deg, oklch(0.7 0.18 300 / 0.4), oklch(0.6 0.16 278 / 0.3));
-	--ns-grid: oklch(0.5 0.08 300 / 3%);
-	--ns-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.035 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-	/* three layers in both themes, so .og-shell's background-size list lines up */
-	--ns-glow:
-		linear-gradient(transparent, transparent), linear-gradient(transparent, transparent),
-		linear-gradient(transparent, transparent);
-
-	/* ogygia's tokens, painted from ours */
-	--og-font: var(--ns-sans);
-	--og-mono: var(--ns-mono);
-	--og-radius-sm: 4px;
-	--og-radius: var(--ns-radius);
-	--og-radius-lg: 0.875rem;
-	--og-accent: var(--ns-brand-1);
-	--og-accent-hover: var(--ns-brand-2);
-	--og-accent-contrast: oklch(1 0 0);
-	--og-accent-text: var(--ns-brand-1);
-	--og-accent-soft: var(--ns-brand-soft);
-	--og-accent-line: color-mix(in oklch, var(--ns-brand-1) 40%, transparent);
-	--og-bg: var(--ns-bg);
-	--og-bg-subtle: var(--ns-bg-alt);
-	--og-bg-raised: var(--ns-bg-soft);
-	--og-bg-inset: var(--ns-gutter);
-	--og-text: var(--ns-text-1);
-	--og-text-dim: var(--ns-text-2);
-	--og-text-faint: var(--ns-text-3);
-	--og-line: var(--ns-border);
-	--og-line-soft: var(--ns-divider);
-	--og-ring: 0 0 0 3px color-mix(in oklch, var(--ns-brand-1) 32%, transparent);
-	--og-side-w: 17rem;
-	--og-content-w: 48rem;
+	--ns-paper: #f6f6f4;
+	--ns-paper-2: #ececea;
+	--ns-ink: #0d0d0c;
+	--ns-ink-2: #45443f;
+	--ns-ink-3: #62615a;
+	--ns-rule: #0d0d0c;
+	--ns-hair: rgba(13, 13, 12, 0.13);
+	/* clay is the accent. --ns-clay-text is the shade small text can use and still read */
+	--ns-clay: #b4532a;
+	--ns-clay-text: #9b431d;
+	--ns-clay-soft: rgba(180, 83, 42, 0.11);
+	--ns-water: #3d86a8;
+	--ns-sand: #c9a874;
+	--ns-rock: #9a958c;
+	--ns-grain-blend: multiply;
+	--ns-grain-o: 0.55;
+	color-scheme: light;
 }
-
-/* cool-charcoal concrete with a violet tint. Twice: the system setting, and the toggle. */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--ns-bg: oklch(0.16 0.009 300);
-		--ns-bg-alt: oklch(0.13 0.008 300);
-		--ns-bg-soft: oklch(0.205 0.012 300);
-		--ns-bg-elv: oklch(0.225 0.014 300);
-		--ns-text-1: oklch(0.96 0.01 300);
-		--ns-text-2: oklch(0.76 0.012 300);
-		--ns-text-3: oklch(0.6 0.014 300);
-		--ns-divider: oklch(1 0 0 / 0.1);
-		--ns-border: oklch(1 0 0 / 0.14);
-		--ns-gutter: oklch(0.09 0.006 300);
-		--ns-chrome: oklch(0.16 0.009 300 / 0.8);
-		--ns-brand-1: oklch(0.82 0.16 300);
-		--ns-brand-2: oklch(0.74 0.17 300);
-		--ns-brand-3: oklch(0.67 0.17 300);
-		--ns-brand-soft: oklch(0.74 0.17 300 / 0.16);
-		--ns-on-brand: oklch(0.12 0.05 300);
-		--og-accent-contrast: oklch(0.12 0.05 300);
-		--br-border: 2px solid oklch(1 0 0 / 0.14);
-		--br-shadow:
-			4px 4px 0 0 color-mix(in oklch, var(--ns-brand-1) 52%, transparent),
-			inset 0 1px 0 oklch(1 0 0 / 0.06);
-		--br-shadow-card: none;
-		--br-shadow-hover:
-			6px 6px 0 0 color-mix(in oklch, var(--ns-brand-1) 72%, transparent),
-			inset 0 1px 0 oklch(1 0 0 / 0.08);
-		--br-card-border: 0;
-		--br-card-lift: none;
-		--br-btn-alt-sweep: oklch(0.96 0.01 300);
-		--ns-hero-name: linear-gradient(100deg, oklch(0.86 0.16 300), oklch(0.78 0.14 268));
-		--ns-grid: oklch(0.74 0.06 300 / 3%);
-		--ns-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.1 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-		--ns-glow:
-			radial-gradient(ellipse at center, transparent 60%, oklch(0 0 0 / 18%) 100%),
-			radial-gradient(ellipse 80vw 60vh at 6% -8%, oklch(0.34 0.09 300 / 9%), transparent 62%),
-			radial-gradient(ellipse 80vw 60vh at 114% 22%, oklch(0.24 0.07 278 / 7%), transparent 68%);
+		--ns-paper: #0f0f0e;
+		--ns-paper-2: #181817;
+		--ns-ink: #ecebe6;
+		--ns-ink-2: #c3c2bc;
+		--ns-ink-3: #97968f;
+		--ns-rule: #3a3a37;
+		--ns-hair: rgba(236, 235, 230, 0.1);
+		--ns-clay: #e0875c;
+		--ns-clay-text: #e8916a;
+		--ns-clay-soft: rgba(224, 135, 92, 0.13);
+		--ns-water: #5fb3d3;
+		--ns-sand: #8f7a56;
+		--ns-rock: #5d5a55;
+		--ns-grain-blend: screen;
+		--ns-grain-o: 0.3;
 		color-scheme: dark;
 	}
 }
 :root[data-theme='dark'] {
-	--ns-bg: oklch(0.16 0.009 300);
-	--ns-bg-alt: oklch(0.13 0.008 300);
-	--ns-bg-soft: oklch(0.205 0.012 300);
-	--ns-bg-elv: oklch(0.225 0.014 300);
-	--ns-text-1: oklch(0.96 0.01 300);
-	--ns-text-2: oklch(0.76 0.012 300);
-	--ns-text-3: oklch(0.6 0.014 300);
-	--ns-divider: oklch(1 0 0 / 0.1);
-	--ns-border: oklch(1 0 0 / 0.14);
-	--ns-gutter: oklch(0.09 0.006 300);
-	--ns-chrome: oklch(0.16 0.009 300 / 0.8);
-	--ns-brand-1: oklch(0.82 0.16 300);
-	--ns-brand-2: oklch(0.74 0.17 300);
-	--ns-brand-3: oklch(0.67 0.17 300);
-	--ns-brand-soft: oklch(0.74 0.17 300 / 0.16);
-	--ns-on-brand: oklch(0.12 0.05 300);
-	--og-accent-contrast: oklch(0.12 0.05 300);
-	--br-border: 2px solid oklch(1 0 0 / 0.14);
-	--br-shadow:
-		4px 4px 0 0 color-mix(in oklch, var(--ns-brand-1) 52%, transparent),
-		inset 0 1px 0 oklch(1 0 0 / 0.06);
-	--br-shadow-card: none;
-	--br-shadow-hover:
-		6px 6px 0 0 color-mix(in oklch, var(--ns-brand-1) 72%, transparent),
-		inset 0 1px 0 oklch(1 0 0 / 0.08);
-	--br-card-border: 0;
-	--br-card-lift: none;
-	--br-btn-alt-sweep: oklch(0.96 0.01 300);
-	--ns-hero-name: linear-gradient(100deg, oklch(0.86 0.16 300), oklch(0.78 0.14 268));
-	--ns-grid: oklch(0.74 0.06 300 / 3%);
-	--ns-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.1 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-	--ns-glow:
-		radial-gradient(ellipse at center, transparent 60%, oklch(0 0 0 / 18%) 100%),
-		radial-gradient(ellipse 80vw 60vh at 6% -8%, oklch(0.34 0.09 300 / 9%), transparent 62%),
-		radial-gradient(ellipse 80vw 60vh at 114% 22%, oklch(0.24 0.07 278 / 7%), transparent 68%);
+	--ns-paper: #0f0f0e;
+	--ns-paper-2: #181817;
+	--ns-ink: #ecebe6;
+	--ns-ink-2: #c3c2bc;
+	--ns-ink-3: #97968f;
+	--ns-rule: #3a3a37;
+	--ns-hair: rgba(236, 235, 230, 0.1);
+	--ns-clay: #e0875c;
+	--ns-clay-text: #e8916a;
+	--ns-clay-soft: rgba(224, 135, 92, 0.13);
+	--ns-water: #5fb3d3;
+	--ns-sand: #8f7a56;
+	--ns-rock: #5d5a55;
+	--ns-grain-blend: screen;
+	--ns-grain-o: 0.3;
 	color-scheme: dark;
 }
-:root[data-theme='light'] {
-	color-scheme: light;
+
+:root {
+	/* the old names the bench charts paint with */
+	--ns-brand: var(--ns-clay);
+	--ns-text-2: var(--ns-ink-2);
+	--ns-text-3: var(--ns-ink-3);
+	--ns-divider: var(--ns-hair);
+
+	/* ogygia's tokens, painted from ours */
+	--og-font: var(--ns-sans);
+	--og-mono: var(--ns-mono);
+	--og-radius-sm: 0;
+	--og-radius: 0;
+	--og-radius-lg: 0;
+	--og-accent: var(--ns-clay);
+	--og-accent-hover: var(--ns-clay-text);
+	--og-accent-contrast: var(--ns-paper);
+	--og-accent-text: var(--ns-clay-text);
+	--og-accent-soft: var(--ns-clay-soft);
+	--og-accent-line: color-mix(in srgb, var(--ns-clay) 45%, transparent);
+	--og-bg: var(--ns-paper);
+	--og-bg-subtle: var(--ns-paper);
+	--og-bg-raised: var(--ns-paper-2);
+	--og-bg-inset: var(--ns-paper-2);
+	--og-thumb: var(--ns-paper);
+	--og-text: var(--ns-ink);
+	--og-text-dim: var(--ns-ink-2);
+	--og-text-faint: var(--ns-ink-3);
+	--og-line: var(--ns-rule);
+	--og-line-soft: var(--ns-hair);
+	--og-shadow-sm: none;
+	--og-shadow-md: none;
+	--og-shadow-lg: 0 18px 40px -18px rgba(0, 0, 0, 0.35);
+	--og-ring: 0 0 0 2px var(--ns-paper), 0 0 0 4px var(--ns-clay);
+	--og-text-sm: 0.875rem;
+	--og-text-base: 1.0625rem;
+	--og-side-w: 268px;
+	--og-toc-w: 15.5rem;
+	--og-content-w: 46rem;
+	--og-cheader-h: 56px;
+}
+
+/* stand-ins sized like the real faces, so nothing jumps when the web fonts arrive */
+@font-face {
+	font-family: 'Instrument Fallback';
+	src: local('Arial'), local('Helvetica');
+	size-adjust: 101.8%;
+	ascent-override: 95.3%;
+	descent-override: 24.6%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Plex Mono Fallback';
+	src: local('Menlo'), local('Courier New');
+	size-adjust: 99.7%;
+	ascent-override: 102.4%;
+	descent-override: 27.1%;
+	line-gap-override: 0%;
 }
 
 /* ---------------------------------------------------------------------------
- * Concrete grunge, fixed, behind everything
+ * Paper
  * ------------------------------------------------------------------------- */
-/* Dialogs (the mobile nav sheet, the search palette) portal straight into <body>, outside
- * .og-shell, so the type and colors have to live here too. */
+html {
+	background: var(--ns-paper);
+	scroll-padding-top: calc(var(--og-cheader-h) + 1rem);
+}
 body {
-	margin: 0;
-	background-color: var(--ns-bg);
-	color: var(--ns-text-1);
-	font-family: var(--ns-sans);
-	line-height: 1.6;
+	background: var(--ns-paper);
+	color: var(--ns-ink);
+	-webkit-font-smoothing: antialiased;
+	font-kerning: normal;
+}
+/* a faint grain over everything, like the tooth of real paper */
+body::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	pointer-events: none;
+	opacity: var(--ns-grain-o);
+	mix-blend-mode: var(--ns-grain-blend);
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+::selection {
+	background: color-mix(in srgb, var(--ns-clay) 28%, transparent);
+}
+:focus-visible {
+	outline: 2px solid var(--ns-clay);
+	outline-offset: 2px;
 }
 .og-shell {
-	background-color: var(--ns-bg);
-	background-image:
-		var(--ns-glow), linear-gradient(var(--ns-grid) 1px, transparent 1px),
-		linear-gradient(90deg, var(--ns-grid) 1px, transparent 1px), var(--ns-grain);
-	background-attachment: fixed;
-	background-size:
-		100% 100%,
-		100% 100%,
-		100% 100%,
-		38px 38px,
-		38px 38px,
-		240px 240px;
+	background: var(--ns-paper);
+	line-height: 1.6;
 }
 
-html {
-	scroll-behavior: smooth;
+/* the small mono labels: section names, "on this page", the block captions */
+.og-nav-label,
+.og-eyebrow,
+.og-toc-label,
+.og-suggested-label,
+.og-pager-dir,
+.ns-label {
+	font-family: var(--ns-mono);
+	font-size: 0.75rem;
+	font-weight: 400;
+	letter-spacing: 0.02em;
+	text-transform: lowercase;
+	color: var(--ns-ink-3);
 }
 
-::selection {
-	background: color-mix(in oklch, var(--ns-brand-3) 42%, transparent);
+/* the big condensed face */
+.og-title,
+.og-body h2,
+.ns-display {
+	font-family: var(--ns-sans);
+	font-stretch: 75%;
+	font-weight: 700;
+	letter-spacing: -0.03em;
+	color: var(--ns-ink);
 }
 
 /* ---------------------------------------------------------------------------
- * Chrome: blurred header, the sidebar lets the grunge through
+ * Header: three blocks in a row, split by rules (brand · search · links)
  * ------------------------------------------------------------------------- */
 .og-cheader {
-	background: var(--ns-chrome);
-	backdrop-filter: blur(12px) saturate(1.2);
-	-webkit-backdrop-filter: blur(12px) saturate(1.2);
-	border-bottom: 1px solid var(--ns-divider);
+	padding: 0;
+	gap: 0;
+	background: var(--ns-paper);
+	backdrop-filter: none;
+	box-shadow: none;
+	border-bottom: 1px solid var(--ns-rule);
 }
 .ns-brand {
-	display: inline-flex;
+	display: flex;
 	align-items: center;
-	gap: 0.5rem;
-	color: var(--ns-text-1);
+	gap: 0.6rem;
+	align-self: stretch;
+	width: var(--og-side-w);
+	flex: none;
+	padding: 0 1.5rem;
+	border-right: 1px solid var(--ns-rule);
+	color: var(--ns-ink);
 	text-decoration: none;
 }
 .ns-brand img {
-	display: block;
-	width: 26px;
-	height: 26px;
+	width: 22px;
+	height: 22px;
 }
 .ns-brand__name {
-	font-size: 1rem;
-	font-weight: 700;
-	letter-spacing: -0.01em;
+	font-weight: 600;
+	font-size: 1.1rem;
+	letter-spacing: -0.02em;
 }
 .ns-version {
 	font-family: var(--ns-mono);
-	font-size: 0.74rem;
-	font-weight: 600;
-	color: var(--ns-text-3);
-	transition: color 0.12s ease;
+	font-size: 0.72rem;
+	color: var(--ns-ink-3);
 }
-.ns-brand:hover .ns-version {
-	color: var(--ns-brand-1);
-}
-/* the links sit on the right, next to the theme switcher (search stays centered on wide screens) */
 .og-cheader-nav {
+	align-self: stretch;
+	align-items: center;
+	gap: 1.4rem;
 	margin-left: auto;
-	gap: 1.25rem;
+	padding: 0 1.25rem 0 1.5rem;
+	border-left: 1px solid var(--ns-rule);
+}
+.og-cheader-link {
+	font-size: 0.95rem;
+	font-weight: 400;
+	color: var(--ns-ink);
+	text-decoration: underline;
+	text-decoration-color: var(--ns-hair);
+	text-underline-offset: 5px;
+	transition: text-decoration-color 0.15s;
+}
+.og-cheader-link:hover {
+	text-decoration-color: var(--ns-clay);
 }
 .og-cheader-tools {
 	margin-left: 0;
+	padding-right: 1.25rem;
+	gap: 0.35rem;
 }
-.og-cheader-link {
+/* the search sits in the middle block, a plain ruled box */
+.og-search-trigger {
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	background: var(--ns-paper);
+	box-shadow: none;
 	font-family: var(--ns-mono);
-	font-size: 0.78rem;
-	font-weight: 700;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	font-size: 0.8rem;
+	color: var(--ns-ink-3);
+	height: 2.15rem;
 }
+.og-search-trigger:hover {
+	border-color: var(--ns-clay);
+	color: var(--ns-ink);
+}
+.og-search-kbd {
+	border-radius: 0;
+	border: 1px solid var(--ns-hair);
+	background: transparent;
+	font-family: var(--ns-mono);
+}
+.og-search-panel {
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	background: var(--ns-paper);
+}
+.og-search-mark {
+	background: color-mix(in srgb, var(--ns-sand) 40%, transparent);
+	color: inherit;
+}
+.og-theme-toggle,
 .ns-github {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 36px;
-	height: 36px;
-	color: var(--ns-text-2);
-	transition: color 0.2s ease;
+	border-radius: 0;
+	color: var(--ns-ink-2);
 }
+.og-theme-toggle:hover,
 .ns-github:hover {
-	color: var(--ns-text-1);
-}
-
-@media (min-width: 901px) {
-	.og-cside {
-		background: transparent;
-		border-right: 1px solid var(--ns-divider);
-	}
-}
-
-/* sidebar: mono uppercase group labels, a hard-edged active chip */
-.og-nav-label {
-	font-family: var(--ns-mono);
-	font-weight: 700;
-	letter-spacing: 0.14em;
-	color: var(--ns-text-1);
-}
-.og-nav-chip {
-	border-radius: 2px;
-	box-shadow: 3px 3px 0 0 color-mix(in oklch, var(--ns-brand-1) 35%, transparent);
-	border: 1px solid color-mix(in oklch, var(--ns-brand-1) 45%, transparent);
+	color: var(--ns-ink);
+	background: var(--ns-paper-2);
 }
 
 /* ---------------------------------------------------------------------------
- * Typography: bold sans headings (tight tracking), mono for LABELS only
+ * Sidebar
  * ------------------------------------------------------------------------- */
-.og-eyebrow,
-.og-toc-label {
-	font-family: var(--ns-mono);
-	font-weight: 700;
-	letter-spacing: 0.14em;
-	color: var(--ns-brand-1);
+.og-cside {
+	background: var(--ns-paper);
+	border-right: 1px solid var(--ns-rule);
+	padding: 1.25rem 0 2rem;
+}
+.og-nav-group + .og-nav-group {
+	margin-top: 0.8rem;
+	padding-top: 0.8rem;
+	border-top: 1px solid var(--ns-hair);
+}
+.og-nav-group > .og-nav-list {
+	margin-bottom: 0;
+}
+.og-nav-label {
+	display: block;
+	padding: 0 1.5rem 0.3rem;
+}
+.og-nav-link {
+	border-radius: 0;
+	padding: 0.3rem 1.5rem;
+	font-size: 0.97rem;
+	color: var(--ns-ink);
+}
+.og-nav-link:hover {
+	background: var(--ns-paper-2);
+	color: var(--ns-ink);
+}
+.og-nav-link.og-active {
+	color: var(--ns-ink);
+	font-weight: 600;
+}
+/* the page you're on: a grey row with a clay edge */
+.og-nav-chip {
+	border-radius: 0;
+	background: var(--ns-paper-2);
+	box-shadow: inset 3px 0 var(--ns-clay);
+}
+.og-nav-chip::before {
+	display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * A docs page: the article, and the "on this page" block beside it, split by a rule
+ * ------------------------------------------------------------------------- */
+.og-cmain {
+	padding: 0;
+}
+.og-cmain > :where(.og-doc) {
+	max-width: none;
+}
+.og-doc {
+	gap: 0;
+	min-height: calc(100vh - var(--og-cheader-h) - 120px);
+}
+.og-article {
+	max-width: none;
+	padding: 2.6rem 3rem 4rem;
+	margin: 0;
+}
+.og-article > * {
+	max-width: var(--og-content-w);
+}
+.og-aside {
+	top: var(--og-cheader-h);
+	max-height: calc(100vh - var(--og-cheader-h));
+	align-self: stretch;
+	padding: 2.6rem 1.6rem 2rem;
+	border-left: 1px solid var(--ns-rule);
+}
+@media (max-width: 1100px) {
+	.og-aside {
+		display: none;
+	}
+}
+.og-eyebrow {
+	margin: 0 0 0.6rem;
 }
 .og-title {
-	font-weight: 800;
-	letter-spacing: -0.04em;
-	line-height: 1.05;
-	font-size: clamp(2rem, 4vw, 2.6rem);
+	font-size: clamp(3.4rem, 6.4vw, 6.25rem);
+	line-height: 0.88;
+	text-transform: lowercase;
+	margin: 0 0 1.6rem;
+	letter-spacing: -0.035em;
 }
+.og-summary {
+	font-size: 1.3rem;
+	line-height: 1.5;
+	color: var(--ns-ink-2);
+}
+
+/* the on-this-page list */
+.og-toc-label {
+	margin-bottom: 0.8rem;
+}
+.og-toc-link {
+	color: var(--ns-ink-2);
+	font-size: 0.93rem;
+	border: 0;
+	padding-block: 0.18rem;
+}
+.og-toc-link:hover {
+	color: var(--ns-ink);
+}
+.og-toc-link.og-active {
+	color: var(--ns-clay-text);
+	font-weight: 600;
+}
+.og-toc-list::before,
+.og-toc-item::before {
+	display: none;
+}
+
+/* a code block with no language has no label, but its copy buttons still sit in a strip at the
+   top, so it keeps the same room for the strip as the others */
+.og-body pre:not([data-lang]):not([data-file]) {
+	padding-top: calc(1rem + 2.3rem);
+}
+
+/* the phone's "on this page" */
+.og-mtoc {
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	background: var(--ns-paper);
+}
+
+/* ---------------------------------------------------------------------------
+ * The words
+ * ------------------------------------------------------------------------- */
+.og-body {
+	font-size: 1.0625rem;
+	line-height: 1.68;
+	color: var(--ns-ink);
+}
+.og-body > p:first-child {
+	font-size: 1.3rem;
+	line-height: 1.5;
+	color: var(--ns-ink-2);
+	margin-bottom: 1.6rem;
+}
+/* a section starts with a rule across the whole column, like a new block */
 .og-body h2 {
-	font-weight: 800;
+	font-size: 2.6rem;
+	line-height: 0.95;
+	margin: 3.2rem -3rem 1rem;
+	padding: 2.2rem 3rem 0;
+	max-width: none;
+	border-top: 1px solid var(--ns-rule);
 	letter-spacing: -0.025em;
-	/* one rule under the heading, not ogygia's rule above it as well (pages also use `---`) */
-	border-top: 0;
-	padding-top: 0;
-	border-bottom: 1px solid var(--ns-divider);
-	padding-bottom: 0.4rem;
-	margin-top: 3rem;
-}
-/* a `---` right before a heading already separates the sections */
-.og-body hr + h2 {
-	margin-top: 0;
 }
 .og-body h3 {
-	font-weight: 700;
-	letter-spacing: -0.015em;
+	font-size: 1.2rem;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	margin: 2.2rem 0 0.6rem;
+}
+.og-heading-anchor {
+	color: var(--ns-ink-3);
 }
 .og-body a:not(.og-heading-anchor) {
-	color: var(--ns-brand-1);
-	font-weight: 600;
-	text-decoration-color: color-mix(in oklch, var(--ns-brand-1) 40%, transparent);
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--og-accent-line);
+	text-decoration-thickness: 1.5px;
 	text-underline-offset: 3px;
 }
 .og-body a:not(.og-heading-anchor):hover {
-	text-decoration-color: currentColor;
+	text-decoration-color: var(--ns-clay);
+	color: var(--ns-clay-text);
 }
-
-/* the §-divider on <hr> */
-.og-body hr {
-	position: relative;
-	border: none;
-	height: 1px;
-	margin: 3rem 0;
-	overflow: visible;
-	background: linear-gradient(
-		to right,
-		transparent,
-		var(--ns-border) 18%,
-		var(--ns-border) 82%,
-		transparent
-	);
+.og-body strong {
+	font-weight: 650;
 }
-.og-body hr::before {
-	content: '§';
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	transform: translate(-50%, -50%);
-	padding: 0 0.85rem;
-	background: var(--ns-bg);
-	color: var(--ns-brand-1);
-	font-family: var(--ns-mono);
-	font-size: 0.85rem;
-	line-height: 1;
-}
-
-/* blockquotes: violet accent bar + soft tint */
-.og-body blockquote {
-	border-left: 3px solid var(--ns-brand-1);
-	background: var(--ns-brand-soft);
-	border-radius: 0 var(--ns-radius) var(--ns-radius) 0;
-	padding: 0.6rem 1.1rem;
-	color: var(--ns-text-1);
-}
-.og-body blockquote > p {
-	margin: 0.4rem 0;
-}
-
-/* inline code: subtle chip */
 .og-body :not(pre) > code {
-	background: var(--ns-bg-soft);
-	border: 1px solid var(--ns-divider);
-	font-weight: 500;
+	font-family: var(--ns-mono);
+	font-size: 0.86em;
+	padding: 0.08em 0.34em;
+	border: 1px solid var(--ns-hair);
+	border-radius: 0;
+	background: var(--ns-paper-2);
+	color: var(--ns-ink);
 }
-
-/* containers: a hard violet left bar */
+.og-body hr {
+	border: 0;
+	border-top: 1px solid var(--ns-hair);
+	margin: 2.5rem 0;
+}
+.og-body blockquote {
+	margin: 1.5rem 0;
+	padding: 0.9rem 1.2rem;
+	border: 1px solid var(--ns-rule);
+	border-left: 4px solid var(--ns-clay);
+	border-radius: 0;
+	background: var(--ns-paper);
+	color: var(--ns-ink-2);
+}
+.og-body blockquote > p:last-child {
+	margin-bottom: 0;
+}
 .og-body .og-admonition {
-	border-radius: 2px;
+	border-radius: 0;
+	border: 1px solid var(--ns-rule);
 	border-left-width: 4px;
+	background: var(--ns-paper);
 }
 .og-body .og-admonition-title {
 	font-family: var(--ns-mono);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	font-size: 0.78rem;
+	font-size: 0.75rem;
+	text-transform: lowercase;
+	letter-spacing: 0.02em;
 }
 
-/* tables: framed, mono uppercase header, zebra, tabular numerics */
+/* tables: ruled like a ledger */
 .og-body table {
 	width: 100%;
-	border: 1px solid var(--ns-border);
-	border-radius: var(--ns-radius);
-	border-collapse: separate;
-	border-spacing: 0;
+	border-collapse: collapse;
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	font-size: 0.95rem;
 	overflow: hidden;
-	font-variant-numeric: tabular-nums;
 }
-/* the table draws the rounded frame; cells only draw the lines between them */
 .og-body :is(th, td) {
-	border: 0;
-	border-bottom: 1px solid var(--ns-divider);
+	padding: 0.55rem 0.8rem;
+	border-bottom: 1px solid var(--ns-hair);
+	border-radius: 0;
 }
 .og-body :is(th, td) + :is(th, td) {
-	border-left: 1px solid var(--ns-divider);
+	border-left: 1px solid var(--ns-hair);
+}
+.og-body th {
+	font-family: var(--ns-mono);
+	font-size: 0.75rem;
+	font-weight: 500;
+	text-transform: lowercase;
+	letter-spacing: 0.02em;
+	color: var(--ns-ink-3);
+	background: var(--ns-paper-2);
+	border-bottom: 1px solid var(--ns-rule);
+	text-align: left;
+}
+.og-body tbody tr:nth-child(2n) {
+	background: transparent;
 }
 .og-body tr:last-child > td {
 	border-bottom: 0;
 }
-.og-body th {
+
+/* code: a ruled block of slightly darker paper */
+.og-body pre {
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	background: var(--ns-paper-2) !important;
+	box-shadow: none;
+	font-size: 0.875rem;
+	line-height: 1.7;
+}
+.og-body pre code {
 	font-family: var(--ns-mono);
-	font-size: 0.74rem;
-	text-transform: uppercase;
-	letter-spacing: 0.08em;
-	background: var(--ns-bg-soft);
-	color: var(--ns-text-2);
 }
-.og-body tbody tr:nth-child(2n) {
-	background: color-mix(in oklch, var(--ns-bg-soft) 55%, transparent);
+.og-code-chrome button,
+.og-body .og-copy {
+	border-radius: 0;
 }
-
-/* code blocks: a hard frame */
-.og-body .og-code {
-	border-radius: 4px;
-	border: 1px solid var(--ns-border);
-	box-shadow: 4px 4px 0 0 var(--ns-divider);
+.og-body .og-tabs-bar {
+	border-radius: 0;
 }
 
-/* below the article: the edit link */
+/* the bottom of a page: edit link, then where to go next */
 .ns-doc-footer {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
 	margin-top: 3rem;
-	padding-top: 1.25rem;
-	border-top: 1px solid var(--ns-divider);
+	padding-top: 1rem;
+	border-top: 1px solid var(--ns-hair);
 }
 .ns-edit {
 	font-family: var(--ns-mono);
-	font-size: 0.78rem;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--ns-brand-1);
-	text-decoration: none;
+	font-size: 0.8rem;
+	color: var(--ns-ink-3);
+	text-decoration: underline;
+	text-decoration-color: var(--ns-hair);
+	text-underline-offset: 4px;
 }
 .ns-edit:hover {
-	text-decoration: underline;
-	text-underline-offset: 3px;
+	color: var(--ns-clay-text);
+	text-decoration-color: var(--ns-clay);
+}
+.og-suggested-card,
+.og-pager-link {
+	border: 1px solid var(--ns-rule);
+	border-radius: 0;
+	background: var(--ns-paper);
+	box-shadow: none;
+	transition: background 0.15s;
+}
+.og-suggested-card:hover,
+.og-pager-link:hover {
+	background: var(--ns-paper-2);
+	border-color: var(--ns-rule);
+	transform: none;
+}
+.og-pager {
+	gap: 0;
+}
+.og-pager-next {
+	margin-left: -1px;
+}
+.og-pager-title {
+	font-family: var(--ns-sans);
+	font-stretch: 75%;
+	font-weight: 700;
+	font-size: 1.45rem;
+	letter-spacing: -0.02em;
+	color: var(--ns-ink);
 }
 
 /* ---------------------------------------------------------------------------
- * Home: no sidebar, the content runs full width
+ * The foot of every page: a band of the homepage's ground, then one line of small print
  * ------------------------------------------------------------------------- */
-.og-shell:has(.ns-home) .og-cframe {
-	grid-template-columns: minmax(0, 1fr);
-}
-.og-shell:has(.ns-home) .og-cside {
-	display: none;
-}
-.og-shell:has(.ns-home) .og-cmain {
-	padding: 0;
-}
-
-.ns-home {
-	overflow-x: clip;
-}
-
-.ns-hero {
-	display: grid;
-	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-	align-items: center;
-	gap: 3rem;
-	max-width: 72rem;
-	margin: 0 auto;
-	padding: 5.5rem 1.5rem 4rem;
-}
-.ns-hero__name,
-.ns-hero__text {
-	margin: 0;
-	font-family: var(--ns-mono);
-	font-weight: 800;
-	letter-spacing: -0.05em;
-	line-height: 1.02;
-	font-size: clamp(2.2rem, 4.8vw, 3.4rem);
-	border: 0;
-	padding: 0;
-}
-.ns-hero__name {
-	background: var(--ns-hero-name);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-}
-.ns-hero__text {
-	margin-top: 0.15em;
-	color: var(--ns-text-1);
-	font-size: clamp(1.75rem, 3.6vw, 2.6rem);
-	letter-spacing: -0.04em;
-	line-height: 1.08;
-}
-.ns-hero__tagline {
-	max-width: 38rem;
-	margin: 1.25rem 0 0;
-	font-size: 1.15rem;
-	line-height: 1.6;
-	color: var(--ns-text-2);
-}
-.ns-hero__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.85rem;
-	margin-top: 2rem;
-}
-
-/* the logo, big, over a soft violet glow */
-.ns-hero__image {
-	position: relative;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-.ns-hero__image::before {
-	content: '';
-	position: absolute;
-	inset: 50% auto auto 50%;
-	width: 70%;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	background-image: var(--ns-hero-glow);
-	filter: blur(64px);
-	transform: translate(-50%, -50%);
-	z-index: 0;
-}
-.ns-hero__image img {
+.ns-foot {
+	border-top: 1px solid var(--ns-rule);
+	background: var(--ns-paper);
 	position: relative;
 	z-index: 1;
-	display: block;
-	width: 400px;
-	max-width: 100%;
-	height: auto;
 }
-
-/* buttons: raised surface + slanted hover wash (text always on top) */
-.ns-btn {
-	position: relative;
-	z-index: 0;
-	isolation: isolate;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 10rem;
+.ns-foot__band {
+	height: 120px;
 	overflow: hidden;
-	padding: 0.9rem 1.55rem;
-	border: 2px solid var(--ns-border);
-	border-radius: 2px;
-	background: var(--ns-bg-elv);
-	box-shadow: var(--br-shadow);
-	color: var(--ns-text-1);
-	font-family: var(--ns-mono);
-	font-size: 0.82rem;
-	font-weight: 800;
-	letter-spacing: 0.11em;
-	line-height: 1.1;
-	text-transform: uppercase;
-	text-decoration: none;
-	transition:
-		transform 0.12s ease,
-		box-shadow 0.12s ease,
-		border-color 0.12s ease,
-		color 0.15s ease;
+	border-bottom: 1px solid var(--ns-rule);
 }
-.ns-btn::after {
-	content: '';
-	position: absolute;
-	inset: -8px -40%;
-	z-index: -1;
-	background: var(--br-btn-alt-sweep);
-	transform: skewX(-14deg) translateX(-110%);
-	transition: transform 0.22s cubic-bezier(0.33, 1, 0.68, 1);
-	pointer-events: none;
-}
-.ns-btn--brand {
-	border-color: var(--ns-brand-1);
-	background: linear-gradient(var(--ns-brand-soft), var(--ns-brand-soft)), var(--ns-bg-elv);
-}
-.ns-btn--brand::after {
-	background: var(--ns-brand-2);
-}
-.ns-btn:hover,
-.ns-btn:focus-visible {
-	transform: translate(-3px, -3px);
-	box-shadow: var(--br-shadow-hover);
-	border-color: var(--ns-brand-1);
-	color: var(--ns-on-brand);
-}
-.ns-btn:not(.ns-btn--brand):hover,
-.ns-btn:not(.ns-btn--brand):focus-visible {
-	color: var(--ns-bg);
-}
-.ns-btn:hover::after,
-.ns-btn:focus-visible::after {
-	transform: skewX(-14deg) translateX(0);
-}
-.ns-btn:active {
-	transform: translate(-1px, -1px);
-	box-shadow: var(--br-shadow);
-}
-
-/* feature cards (linked cards lift + arrow on hover) */
-.ns-features {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 1.5rem;
-	max-width: 72rem;
-	margin: 0 auto;
-	padding: 1rem 1.5rem 2.5rem;
-}
-.ns-feature {
-	position: relative;
+.ns-foot__band img {
 	display: block;
-	padding: 1.5rem 1.5rem 1.6rem;
-	border: var(--br-card-border);
-	background: var(--ns-bg-soft);
-	box-shadow: var(--br-shadow-card);
-	color: inherit;
-	text-decoration: none;
+	width: 100%;
+	min-width: 1100px;
+	height: 120px;
+	object-fit: cover;
+	object-position: left bottom;
 }
-.ns-feature__icon {
-	display: block;
-	font-size: 1.65rem;
-	line-height: 1;
-	margin-bottom: 1rem;
-}
-.ns-feature__title {
-	margin: 0 0 0.5rem;
-	font-size: 1.05rem;
-	font-weight: 800;
-	letter-spacing: -0.02em;
-	color: var(--ns-text-1);
-	border: 0;
-	padding: 0;
-}
-.ns-feature__details {
-	margin: 0;
-	font-size: 0.92rem;
-	line-height: 1.55;
-	color: var(--ns-text-2);
-}
-.ns-feature__details code {
-	font-family: var(--ns-mono);
-	font-size: 0.85em;
-	padding: 0.1em 0.35em;
-	border-radius: 3px;
-	background: var(--ns-bg-elv);
-	border: 1px solid var(--ns-divider);
-}
-.ns-feature--link {
-	padding-right: 2.5rem;
-	padding-bottom: 2.25rem;
-	cursor: pointer;
-	transition:
-		transform 0.12s ease,
-		box-shadow 0.12s ease,
-		border-color 0.12s ease,
-		background 0.12s ease;
-}
-.ns-feature--link::after {
-	content: '→';
-	position: absolute;
-	right: 1rem;
-	bottom: 0.85rem;
-	font-family: var(--ns-mono);
-	font-size: 1.25rem;
-	font-weight: 800;
-	line-height: 1;
-	color: var(--ns-brand-1);
-	transform: skewX(-10deg);
-	transition: transform 0.12s ease;
-}
-.ns-feature--link:hover,
-.ns-feature--link:focus-visible {
-	border-color: var(--ns-brand-1);
-	transform: var(--br-card-lift);
-	box-shadow: var(--br-shadow-hover);
-}
-.ns-feature--link:hover::after,
-.ns-feature--link:focus-visible::after {
-	transform: skewX(-10deg) translate(3px, -3px);
-}
-
-/* the stat band (perf numbers under the features) */
-.ns-stats {
+.ns-foot__line {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: stretch;
-	justify-content: center;
-	gap: 1rem;
-	max-width: 72rem;
-	margin: 0 auto;
-	padding: 0 1.5rem;
-}
-.ns-stat {
-	flex: 1 1 13rem;
-	padding: 1.1rem 1.25rem;
-	border: var(--br-border);
-	background: var(--ns-bg-soft);
-	box-shadow: var(--br-shadow);
-}
-.ns-stat__value {
+	justify-content: space-between;
+	gap: 0.5rem 1.5rem;
+	padding: 1rem 1.5rem 1.2rem;
 	font-family: var(--ns-mono);
-	font-size: 1.9rem;
-	font-weight: 900;
-	letter-spacing: -0.04em;
-	line-height: 1;
-	color: var(--ns-brand-1);
-	font-variant-numeric: tabular-nums;
+	font-size: 0.75rem;
+	color: var(--ns-ink-3);
 }
-.ns-stat__label {
-	margin-top: 0.4rem;
-	font-size: 0.82rem;
-	line-height: 1.45;
-	color: var(--ns-text-2);
+.ns-foot__line a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--ns-hair);
+	text-underline-offset: 4px;
 }
-.ns-stat__label strong {
-	color: var(--ns-text-1);
-	font-weight: 700;
+.ns-foot__line a:hover {
+	color: var(--ns-clay-text);
+	text-decoration-color: var(--ns-clay);
 }
-
-/* the markdown body under the hero */
-.ns-home__body {
-	max-width: 56rem;
-	margin: 0 auto;
-	padding: 1.5rem 1.5rem 5rem;
+.ns-foot__links {
+	display: flex;
+	gap: 1.25rem;
 }
 
-/* dark: flat info panels with a violet edge, not button-shaped cards */
+/* one look shows at a time: light art on paper, dark art at night */
+.ns-art-dark {
+	display: none;
+}
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme='light']) .ns-feature {
-		border-left: 3px solid color-mix(in oklch, var(--ns-brand-1) 34%, transparent);
+	:root:not([data-theme='light']) .ns-art-light {
+		display: none;
 	}
-	:root:not([data-theme='light']) .ns-feature--link:hover,
-	:root:not([data-theme='light']) .ns-feature--link:focus-visible {
-		box-shadow: none;
-		border-left-color: var(--ns-brand-1);
-		background: color-mix(in oklch, var(--ns-brand-soft) 22%, var(--ns-bg-soft));
-	}
-	:root:not([data-theme='light']) .ns-stat {
-		border: none;
-		border-left: 3px solid color-mix(in oklch, var(--ns-brand-1) 40%, transparent);
-		box-shadow: none;
+	:root:not([data-theme='light']) .ns-art-dark {
+		display: block;
 	}
 }
-:root[data-theme='dark'] .ns-feature {
-	border-left: 3px solid color-mix(in oklch, var(--ns-brand-1) 34%, transparent);
+:root[data-theme='dark'] .ns-art-light {
+	display: none;
 }
-:root[data-theme='dark'] .ns-feature--link:hover,
-:root[data-theme='dark'] .ns-feature--link:focus-visible {
-	box-shadow: none;
-	border-left-color: var(--ns-brand-1);
-	background: color-mix(in oklch, var(--ns-brand-soft) 22%, var(--ns-bg-soft));
-}
-:root[data-theme='dark'] .ns-stat {
-	border: none;
-	border-left: 3px solid color-mix(in oklch, var(--ns-brand-1) 40%, transparent);
-	box-shadow: none;
+:root[data-theme='dark'] .ns-art-dark {
+	display: block;
 }
 
-@media (max-width: 960px) {
-	.ns-hero {
-		grid-template-columns: minmax(0, 1fr);
-		padding-top: 3.5rem;
-		gap: 2.5rem;
+/* ---------------------------------------------------------------------------
+ * Phones
+ * ------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+	.og-article {
+		padding: 1.8rem 1.25rem 3rem;
 	}
-	.ns-hero__image {
-		order: -1;
+	.og-body h2 {
+		margin-inline: -1.25rem;
+		padding-inline: 1.25rem;
+		font-size: 2.1rem;
 	}
-	.ns-hero__image img {
-		width: 240px;
+	.og-bottombar {
+		background: var(--ns-paper);
+		border-top: 1px solid var(--ns-rule);
+		box-shadow: none;
+		backdrop-filter: none;
 	}
-	.ns-features {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+	.og-sheet {
+		background: var(--ns-paper);
+		border-top: 1px solid var(--ns-rule);
+		border-radius: 0;
 	}
-}
-@media (max-width: 640px) {
-	.ns-hero {
-		padding: 2.5rem 1rem 2.5rem;
+	.og-cbar-btn {
+		border-radius: 0;
 	}
-	.ns-hero__image img {
-		width: 180px;
+	.og-seg,
+	.og-seg-btn {
+		border-radius: 0;
 	}
-	.ns-hero__tagline {
-		font-size: 1.02rem;
-	}
-	.ns-btn {
-		min-width: 0;
-		flex: 1 1 auto;
-		padding: 0.8rem 1.1rem;
-	}
-	.ns-features {
-		grid-template-columns: minmax(0, 1fr);
-		padding: 0.5rem 1rem 2rem;
-		gap: 1rem;
-	}
-	.ns-stats {
-		padding: 0 1rem;
-	}
-	.ns-home__body {
-		padding: 1rem 1rem 3.5rem;
+	.ns-foot {
+		margin-bottom: var(--og-bar-h, 3.5rem);
 	}
 }
+
 @media (prefers-reduced-motion: reduce) {
-	html {
-		scroll-behavior: auto;
+	* {
+		transition: none !important;
+		animation: none !important;
 	}
-	.ns-btn,
-	.ns-btn::after,
-	.ns-feature--link {
-		transition: none;
+}
+
+/* the small print under a bench chart: when, where and how to run it again */
+.ns-bench-foot {
+	margin-top: -0.4rem;
+	font-family: var(--ns-mono);
+	font-size: 0.75rem;
+	line-height: 1.6;
+	color: var(--ns-ink-3);
+}
+.ns-bench-foot small {
+	font-size: inherit;
+}
+.ns-bench + .ns-bench {
+	margin-top: 2.5rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * A page with code: pairs. pairs.js cuts the page into sections; each one's words sit in the
+ * middle and its code sits in a darker column on the right, with "on this page" at the top of it.
+ * Narrower windows stack the code under the words.
+ * ------------------------------------------------------------------------- */
+:root {
+	--ns-code-w: 540px;
+}
+.og-pair {
+	border-top: 1px solid var(--ns-rule);
+}
+.og-pair:first-child {
+	border-top: 0;
+}
+.og-words > :first-child {
+	margin-top: 0;
+}
+.og-body .og-words h2 {
+	margin: 0 0 1rem;
+	padding: 0;
+	border-top: 0;
+}
+.og-pair:first-child .og-words > p:first-child {
+	font-size: 1.3rem;
+	line-height: 1.5;
+	color: var(--ns-ink-2);
+}
+.og-codes:empty {
+	display: none;
+}
+.og-codes pre {
+	margin: 0;
+	background: var(--ns-paper) !important;
+}
+@media (min-width: 1240px) {
+	.og-doc:has(.og-pair) {
+		grid-template-columns: minmax(0, 1fr) var(--ns-code-w);
+		grid-template-rows: min-content min-content min-content 1fr;
+		background: linear-gradient(
+			to left,
+			var(--ns-paper-2) calc(var(--ns-code-w) - 1px),
+			var(--ns-rule) 0 var(--ns-code-w),
+			transparent 0
+		);
+	}
+	.og-doc:has(.og-pair) .og-article {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-article > * {
+		grid-column: 1;
+		margin-inline: 3rem;
+		max-width: none;
+	}
+	.og-doc:has(.og-pair) .og-eyebrow {
+		grid-row: 1;
+		margin-top: 2.6rem;
+	}
+	.og-doc:has(.og-pair) .og-title {
+		grid-row: 2;
+	}
+	.og-doc:has(.og-pair) .og-summary {
+		grid-row: 3;
+	}
+	.og-doc:has(.og-pair) .og-article > :is(.og-body, .og-suggested, .og-pager, .og-doc-footer) {
+		grid-column: 1 / -1;
+		margin-inline: 0;
+	}
+	/* the body's sections sit straight on the page grid. The first section's words go right
+	   under the title, beside "on this page", and its code goes below the outline */
+	.og-doc:has(.og-pair) .og-body {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child {
+		display: contents;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child > .og-words {
+		grid-column: 1;
+		grid-row: 3 / 6;
+		padding-top: 0.5rem;
+	}
+	.og-doc:has(.og-pair) .og-pair:first-child > .og-codes {
+		grid-column: 2;
+		grid-row: 5;
+		padding-top: 0.5rem;
+	}
+	.og-doc:has(.og-pair) .og-aside {
+		grid-column: 2;
+		grid-row: 1 / 5;
+		position: static;
+		max-height: 30rem;
+		overflow-y: auto;
+		border-left: 0;
+		padding: 2.6rem 1.75rem 1.5rem;
+		scrollbar-width: thin;
+	}
+	.og-doc:has(.og-pair) .og-toc {
+		position: static;
+		max-height: none;
+	}
+	.og-pair {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+	}
+	.og-words {
+		min-width: 0;
+		max-width: 46rem;
+		padding: 2.4rem 3rem 3rem;
+	}
+	.og-codes {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		padding: 2.4rem 1.75rem;
+	}
+	.og-codes:empty {
+		display: block;
+		padding: 0;
+	}
+	.og-codes > * {
+		margin: 0;
+	}
+	.og-doc:has(.og-pair) :is(.og-doc-footer, .og-suggested, .og-pager) {
+		margin: 0;
+		padding-inline: 3rem;
+		background: var(--ns-paper);
+		border-top: 1px solid var(--ns-rule);
+	}
+	.og-doc:has(.og-pair) .og-doc-footer {
+		padding-block: 1rem;
+	}
+}
+@media (max-width: 1239px) {
+	.og-codes {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin: 1.25rem 0 2.4rem;
+	}
+	.og-pair {
+		padding-top: 2.2rem;
+		margin-top: 2.2rem;
+	}
+	.og-pair:first-child {
+		padding-top: 0;
+		margin-top: 0;
 	}
 }

@@ -2,24 +2,24 @@
 	import data from '../../../../packages/neosanitize/bench/dompurify.json';
 	import BenchBars from './BenchBars.svelte';
 
-	const brand = 'var(--ns-brand, #8b5cf6)';
-	const muted = 'var(--ns-text-3, #888)';
+	const brand = 'var(--ns-clay)';
+	const muted = 'var(--ns-rock)';
 	const order = [
 		{ key: 'neosanitize', color: brand },
 		{ key: 'dompurify', color: muted },
 	];
 	const labels = { dompurify: 'DOMPurify' };
 	const runs = [
-		{ key: 'node', title: 'Node: neosanitize vs DOMPurify + jsdom', run: data.node },
-		{ key: 'browser', title: 'Browser: neosanitize browser build vs DOMPurify', run: data.browser },
+		{ key: 'node', title: 'In Node, where DOMPurify runs on jsdom', run: data.node },
+		{ key: 'browser', title: 'In Chromium, with the browser build', run: data.browser },
 	];
 </script>
 
 {#each runs as { key, title, run } (key)}
 	<div class="ns-bench">
 		<blockquote>
-			<strong>{title}.</strong> Geomean, <code>DOMPurify</code> = 1.00×:
-			<code>neosanitize</code> ≈ {run.summary.neosanitize}×.
+			<strong>{title}.</strong> With DOMPurify as 1×, neosanitize comes out at
+			<strong>{run.summary.neosanitize}×</strong> (geomean).
 		</blockquote>
 		<BenchBars scenarios={run.scenarios} {order} base="dompurify" ours={['neosanitize']} {labels} />
 		<p class="ns-bench-foot">
