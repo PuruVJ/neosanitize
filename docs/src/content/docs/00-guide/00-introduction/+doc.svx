@@ -3,33 +3,39 @@ title: "Introduction"
 redirect_from: guide
 ---
 
-**neosanitize** is a zero-dependency, isomorphic HTML sanitizer written in TypeScript. It ships **two engines in one package**:
-
-- **`.` (main)**, a new, forward-looking engine built on a **browser-faithful WHATWG parser** (100% [html5lib](https://github.com/html5lib/html5lib-tests) tokenizer conformance), **deny-by-default**, with an **inviolable safe baseline**. Roughly **2.3× faster** than `sanitize-html`.
-- **`./legacy`**, a byte-identical, drop-in port of [`sanitize-html`](https://github.com/apostrophecms/sanitize-html) 2.x: same API, same output, verified with millions of differential-fuzz cases.
-
-A third subpath, **`./whatwg-parser`**, exposes the same browser-faithful parse tree without any policy, for reading and querying HTML the way a browser builds it.
-
-No runtime dependencies. ESM. `sideEffects: false` with subpath exports, you ship only what you import.
+neosanitize takes HTML you don't trust and gives you back HTML that's safe to put on your page. It has no dependencies, and it works in Node and in the browser.
 
 ```bash
 npm install neosanitize
 ```
 
-## Which engine? {#which-engine}
+There are two engines in the package:
+
+- **The main engine** (`neosanitize`) is the new one. It reads HTML the way a browser does, with its own WHATWG parser (it passes 100% of the [html5lib](https://github.com/html5lib/html5lib-tests) tokenizer tests). It removes everything you didn't allow, and a few dangerous things it removes even when you did allow them. It's about **2.3× faster** than `sanitize-html`.
+- **The legacy engine** (`neosanitize/legacy`) is a port of [`sanitize-html`](https://github.com/apostrophecms/sanitize-html) 2.x. It takes the same options and gives the same output, byte for byte. I checked that by running millions of fuzz cases through both.
+
+There's also a third import, `neosanitize/whatwg-parser`. It gives you the browser-like parse tree without sanitizing anything, in case you want to read or search HTML the way a browser builds it.
+
+It's ESM and marked `sideEffects: false`, and each part has its own import path, so your bundle only gets the parts you import.
+
+## Which engine should I use? {#which-engine}
 
 | | `.` (main) | `./legacy` |
 | --- | --- | --- |
-| **Use when** | new code; you want speed, a browser-faithful parse, deny-by-default safety | dropping in for an existing `sanitize-html` install with zero behaviour change |
-| **Parser** | own WHATWG/HTML5 parser (matches the browser) | `htmlparser2` semantics (matches `sanitize-html`) |
-| **API** | class-only: build a `Sanitizer`, call `.sanitize()` | functional: `sanitize(html, options)` |
-| **Default posture** | deny-by-default + inviolable baseline | identical to `sanitize-html` |
+| **Use it for** | new code, when you want speed, browser-style parsing and deny-by-default | swapping out an existing `sanitize-html` install without changing any behaviour |
+| **Parser** | its own WHATWG/HTML5 parser (matches the browser) | `htmlparser2` rules (matches `sanitize-html`) |
+| **API** | a class: build a `Sanitizer`, then call `.sanitize()` | a function: `sanitize(html, options)` |
+| **What it removes by default** | everything you didn't allow, plus a few things it always removes | the same as `sanitize-html` |
 
-The two share **no runtime code**, importing one never pulls in the other.
+For new code, use the main engine. Legacy is for when you already use `sanitize-html` and don't want anything to change yet.
 
-## Quick start
+They don't share any code, so importing one never pulls in the other.
 
-The main engine is **class-only by design**. You build a `Sanitizer` with an explicit policy and call `.sanitize()`. There is deliberately **no** one-shot `sanitize(html)` helper: forcing an explicit policy means there's no implicit global default to misconfigure, and the policy compiles **once** so repeated calls stay cheap.
+## Your first sanitizer {#quick-start}
+
+The main engine is a class. You build a `Sanitizer` with a policy (the list of what's allowed), then call `.sanitize()` on it.
+
+There's no one-shot `sanitize(html)` function, and that's on purpose. I didn't want a default policy hiding somewhere that you'd forget to check. Building a `Sanitizer` also compiles your policy once, so every call after that is cheap.
 
 ```ts
 import { Sanitizer } from 'neosanitize';
@@ -41,7 +47,7 @@ sanitizer.sanitize('<p>hi <img src=x onerror=alert(1)> <script>bad()</script></p
 // → '<p>hi <img src="x"> </p>'
 ```
 
-Start from scratch, deny-by-default, so everything not allow-listed is removed:
+Or you can start with nothing allowed and add tags yourself:
 
 ```ts
 const s = Sanitizer.builder().allow(['a', 'b', 'p']).allow('a', ['href']).build();
@@ -49,10 +55,10 @@ s.sanitize('<p>see <a href="/docs" onclick="x()">docs</a><iframe></iframe></p>')
 // → '<p>see <a href="/docs">docs</a></p>'
 ```
 
-## Where to next
+## Where to go next
 
-- **[Sanitizing](/engine/sanitizing)**, the main engine in depth: presets, the builder, output targets, streaming, report mode, the safe baseline, and the ~3 KB browser build.
-- **[WHATWG parser (`neosanitize/whatwg-parser`)](/parsing/whatwg-parser)**, read and query the browser-faithful tree without sanitizing.
-- **[Parser adapters](/adapters/overview)**, swap the sanitizer's parser for parse5 or htmlparser2.
-- **[Legacy (`neosanitize/legacy`)](/drop-in/legacy)**, the byte-identical `sanitize-html` drop-in.
-- **[Performance](/reference/performance)** · **[Security model](/reference/security)**.
+- **[Sanitizing](/engine/sanitizing)** has everything about the main engine: presets, the builder, what you get back, streaming, the report of what got removed, what always gets removed, and the ~3 KB browser build.
+- **[The parser](/parsing/whatwg-parser)** (`neosanitize/whatwg-parser`) is for reading and searching the browser-like tree without sanitizing.
+- **[Parser adapters](/adapters/overview)** let the sanitizer use parse5 or htmlparser2 instead of its own parser.
+- **[Legacy](/drop-in/legacy)** (`neosanitize/legacy`) is the `sanitize-html` drop-in.
+- **[Performance](/reference/performance)** and **[Security](/reference/security)** are the reference pages.

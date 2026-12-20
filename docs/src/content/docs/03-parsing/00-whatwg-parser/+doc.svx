@@ -1,11 +1,11 @@
 ---
-title: "WHATWG parser"
+title: "The parser"
 redirect_from: whatwg-parser
 ---
 
-`neosanitize/whatwg-parser` exposes the same browser-faithful WHATWG parser the sanitizer runs on (100% html5lib tokenizer conformance), without any policy or filtering. Use it to read, query, and re-serialize HTML exactly as a browser would build it, with zero dependencies and no DOM.
+`neosanitize/whatwg-parser` gives you the parser the sanitizer runs on, with no policy and no filtering. It reads HTML the way a browser does, and it passes all of the html5lib tokenizer tests. You can use it to read HTML, search it and write it back out, with zero dependencies and no DOM.
 
-It's the same parser the default [`whatwgAdapter`](/adapters/overview) feeds into the `Sanitizer`. This module just hands you the tree directly.
+The default [`whatwgAdapter`](/adapters/overview) uses this same parser inside the `Sanitizer`. This import just gives you the tree.
 
 ```ts
 import { parse, findAll, textContent, serialize } from 'neosanitize/whatwg-parser';
@@ -19,15 +19,15 @@ textContent(doc); // 'onetwo'
 serialize(doc); // the normalized HTML the browser would produce
 ```
 
-`parse()` builds a full document, with implied `<html>` / `<head>` / `<body>`, exactly like `new DOMParser().parseFromString(html, 'text/html')` in the browser. It is not a regex or a naive split. Misnested tags, foster-parented table content, the adoption agency, and raw-text elements are all handled the way a browser does.
+`parse()` builds a full document, with the implied `<html>`, `<head>` and `<body>`, like `new DOMParser().parseFromString(html, 'text/html')` does in the browser. It doesn't use regex. Badly nested tags, stray content inside tables (foster parenting), the adoption agency algorithm and raw-text elements all get handled the way a browser handles them.
 
-## Why
+## Why you'd use it {#why}
 
-- **Browser-faithful.** The tree is the one a browser builds, so what you read is what renders. No parser-differential surprises.
-- **Zero dependencies.** No jsdom, no parse5, no DOM. Just the parser.
-- **The same tree the sanitizer uses.** Parse, inspect, then sanitize is one consistent model.
+- **It matches the browser.** You get the tree a browser would build, so what you read is what the user sees.
+- **It has zero dependencies.** You don't need jsdom, parse5 or a DOM.
+- **The sanitizer uses the same tree.** So if you parse something, look around in it and then sanitize it, both steps see the same HTML.
 
-## The tree
+## What the tree looks like {#the-tree}
 
 `parse()` returns a `DocumentNode`. Every node is a plain object:
 
@@ -39,21 +39,21 @@ serialize(doc); // the normalized HTML the browser would produce
 | `doctype`  | `{ type: 'doctype', name, publicId, systemId, parent }`                      |
 | `document` | `{ type: 'document', children }`                                             |
 
-Attributes are an ordered array of `[name, value]` pairs, source order preserved, first-occurrence-wins on duplicates, like the browser. `namespace` is `'html'`, `'svg'`, or `'mathml'`.
+Attributes are an array of `[name, value]` pairs, in the order they were written. If an attribute shows up twice, the first one wins, like in the browser. `namespace` is `'html'`, `'svg'` or `'mathml'`.
 
-## API
+## The functions {#api}
 
 ### `parse(html): DocumentNode`
 
-Parse a full HTML document into the WHATWG tree.
+Parses a full HTML document into the tree.
 
 ### `serialize(node): string`
 
-Serialize a node (or the whole document) back to HTML, faithfully, with no filtering. Escapes text and attribute values (including `<` and `>` in attributes, as current browsers do), leaves HTML raw-text elements (`<script>`, `<style>`) unescaped (the same tag names inside SVG / MathML are escaped), and self-closes void elements.
+Turns a node (or the whole document) back into HTML, with no filtering. It escapes text and attribute values, including `<` and `>` in attributes like current browsers do. It doesn't escape the inside of `<script>` and `<style>` in HTML, but it does when they're inside SVG or MathML. Void elements like `<br>` get no closing tag.
 
 ### `find(root, match)` · `findAll(root, match)`
 
-First / all descendant elements matching a tag name (`'a'`) or a predicate (`(el) => boolean`), in document order.
+Gets the first (or every) element below `root` that matches. `match` is a tag name (`'a'`) or a function (`(el) => boolean`). Results come in document order.
 
 ```ts
 find(doc, 'title');
@@ -62,7 +62,7 @@ findAll(doc, (el) => el.attrs.some(([k]) => k === 'data-id'));
 
 ### `walk(root, visit)`
 
-Depth-first (pre-order) walk over every descendant. Return `false` from the visitor to skip that node's subtree.
+Visits every node below `root`, depth-first, parents before children. Return `false` from your visitor to skip that node's children.
 
 ```ts
 walk(doc, (node, parent) => {
@@ -72,8 +72,10 @@ walk(doc, (node, parent) => {
 
 ### `textContent(node): string`
 
-All descendant text concatenated, with DOM `textContent` semantics.
+All the text inside the node, joined together, the same way DOM `textContent` works.
 
-## What it is not
+## What it doesn't do {#what-it-is-not}
 
-A parse tree plus helpers, not a DOM. There's no `querySelector` (use `find` with a predicate), no live collections, no mutation API, no CSS selector engine. Need a full DOM in Node? Reach for [linkedom](https://github.com/WebReflection/linkedom) or [jsdom](https://github.com/jsdom/jsdom). Need to sanitize? Use the main [`Sanitizer`](/guide/introduction), which runs on this exact tree. Need to swap the sanitizer's parser instead of reading the tree yourself? See [parser adapters](/adapters/overview).
+It's a parse tree with a few helpers, not a DOM. There's no `querySelector` or CSS selectors (use `find` with a function instead), and there are no methods to change the tree.
+
+If you need a full DOM in Node, try [linkedom](https://github.com/WebReflection/linkedom) or [jsdom](https://github.com/jsdom/jsdom). If you want to sanitize, use the main [`Sanitizer`](/guide/introduction), which runs on this same tree. And if you want the sanitizer to use a different parser, see [parser adapters](/adapters/overview).

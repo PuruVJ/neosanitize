@@ -4,13 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/logo.svg" />
-		<meta name="theme-color" content="#8b5cf6" />
+		<meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://neosanitize.puruvj.dev/" />
 		<meta property="og:title" content="neosanitize" />
 		<meta
 			property="og:description"
-			content="Zero-dependency, browser-faithful HTML sanitizer. Deny-by-default, ~2.3× faster than sanitize-html, ~3 KB in the browser, zero mXSS holes in 20k fuzz."
+			content="An HTML sanitizer with zero dependencies. It keeps only the tags you allow, reads HTML the way browsers do, runs about 2.3× faster than sanitize-html and is about 3 KB in the browser."
 		/>
 		<meta property="og:image" content="https://neosanitize.puruvj.dev/og.png" />
 		<meta property="og:image:width" content="1200" />
@@ -19,7 +20,7 @@
 		<meta name="twitter:title" content="neosanitize" />
 		<meta
 			name="twitter:description"
-			content="Zero-dependency, browser-faithful HTML sanitizer. Deny-by-default, ~2.3× faster than sanitize-html, ~3 KB in the browser."
+			content="An HTML sanitizer with zero dependencies. It keeps only the tags you allow, reads HTML the way browsers do, runs about 2.3× faster than sanitize-html and is about 3 KB in the browser."
 		/>
 		<meta name="twitter:image" content="https://neosanitize.puruvj.dev/og.png" />
 		%sveltekit.head%

@@ -38,7 +38,7 @@ export function GET() {
 	const parts = [
 		'# neosanitize',
 		'',
-		'> Zero-dependency, isomorphic HTML sanitizer: a fast, browser-faithful WHATWG engine (deny-by-default) plus a byte-identical drop-in for sanitize-html. ~2.3× faster than sanitize-html, ~3 KB in the browser.',
+		'> An HTML sanitizer with zero dependencies, for Node and the browser. The main engine reads HTML the way browsers do (its own WHATWG parser) and removes anything you did not allow. neosanitize/legacy gives the exact same output as sanitize-html, so you can swap it in. About 2.3× faster than sanitize-html, about 3 KB in the browser.',
 		'',
 		'Docs: https://neosanitize.puruvj.dev · npm: https://www.npmjs.com/package/neosanitize',
 	];

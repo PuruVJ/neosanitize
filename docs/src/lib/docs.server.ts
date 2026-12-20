@@ -14,7 +14,7 @@ export const docs = site({
 	data: {
 		title: 'neosanitize',
 		description:
-			'Zero-dependency, isomorphic HTML sanitizer: a fast, browser-faithful WHATWG engine (deny-by-default) plus a drop-in sanitize-html-compatible legacy engine. ~2.3× faster than sanitize-html, ~3 KB in the browser.',
+			'An HTML sanitizer with zero dependencies. It keeps only the tags you allow, reads HTML the way browsers do, runs about 2.3× faster than sanitize-html and is about 3 KB in the browser.',
 		origin: 'https://neosanitize.puruvj.dev',
 	},
 });

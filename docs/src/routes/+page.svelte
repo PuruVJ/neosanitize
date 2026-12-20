@@ -1,190 +1,404 @@
 <script lang="ts">
 	import { Region } from 'ogygia';
-	// the copy + permalink buttons on the code blocks, as on every doc page
+	// the copy buttons on the code blocks, as on every doc page
 	import { CodeChrome } from '@ogygia/content' with { wake: 'load' };
+	import Ground from '$lib/Ground.svelte';
+	import pkg from '../../../packages/neosanitize/package.json';
+	import three from '../../../packages/neosanitize/bench/three-way.json';
+	import purify from '../../../packages/neosanitize/bench/dompurify.json';
 
-	const features = [
-		{
-			icon: '🌐',
-			title: 'Browser-faithful parse',
-			details:
-				'A WHATWG/HTML5 tokenizer at 100% html5lib conformance. The tree you sanitize is the tree a browser builds, which closes parser-differential and mutation-XSS gaps by construction.',
-		},
-		{
-			icon: '🔒',
-			title: 'Deny-by-default',
-			details:
-				'Only the tags and attributes you allow-list survive. Behind them sits an inviolable baseline that strips scripts, <code>on*</code> handlers and <code>javascript:</code>/<code>data:</code> URLs even when your policy permits them.',
-		},
-		{
-			icon: '⚡',
-			title: '~2.3× faster',
-			details:
-				'Geomean 2.3× the throughput of the original sanitize-html across a 13-scenario benchmark. The policy compiles once; every call is just parse, walk, serialize.',
-		},
-		{
-			icon: '🤏',
-			title: '~3 KB in the browser',
-			details:
-				'The browser build parses with the platform’s own native <code>DOMParser</code>, so it ships zero parser bytes, about 3 KB brotli versus ~23 KB for the bundled-parser build.',
-		},
-		{
-			icon: '🧩',
-			title: 'Tree-shakeable, zero-dep',
-			details:
-				'ESM, side-effect-free, with subpath exports for the curated presets. No runtime dependencies, ever.',
-		},
-		{
-			icon: '🔁',
-			title: 'Drop-in legacy',
-			details:
-				'<code>./legacy</code> is a byte-identical re-implementation of sanitize-html 2.x, same API, same output, verified with millions of differential-fuzz cases. Migrate with no behaviour change.',
-			href: '/guide/introduction#which-engine',
-		},
-	];
+	const x = (n: number) => n.toFixed(1).replace(/\.0$/, '');
 
-	const stats = [
-		{ value: '2.3×', strong: 'faster', rest: 'than sanitize-html (geomean, 13 scenarios)' },
-		{ value: '~3 KB', strong: 'browser build', rest: ', brotli, zero parser bytes' },
-		{ value: '100%', strong: 'html5lib', rest: 'tokenizer conformance (6946/6946)' },
-		{ value: '0', strong: 'mXSS holes', rest: 'across a 20,000-case adversarial fuzz' },
-	];
+	// the code on this page goes through the same markdown + Shiki the docs use, baked at build
+	const install = import.meta.og.md(`
+\`\`\`sh
+npm i neosanitize
+\`\`\`
+	`);
+	const policy = import.meta.og.md(`
+\`\`\`ts
+import { Sanitizer } from 'neosanitize';
+import { ugc } from 'neosanitize/presets';
 
-	// The body below the hero, baked at build through the site's own markdown + Shiki pipeline.
-	const body = import.meta.og.md(`
-		## Build a sanitizer, then sanitize
+// you build this once and reuse it
+const clean = Sanitizer
+  .builder(ugc)
+  .build();
 
-		The API is **class-only by design**, you build a \`Sanitizer\` with an explicit policy and reuse it. There is deliberately no one-shot \`sanitize(html)\`: forcing an explicit policy means no implicit global default to misconfigure, and the policy compiles **once** so calls stay cheap.
+clean.sanitize(comment);
+\`\`\`
+	`);
+	const dirty = import.meta.og.md(`
+\`\`\`html
+<p>Nice post!
+  <img src="cat.png" onerror="steal()">
+  <script>steal()<\/script>
+  <a href="javascript:steal()">hi</a>
+</p>
+\`\`\`
+	`);
+	const kept = import.meta.og.md(`
+\`\`\`html
+<p>Nice post!
+  <img src="cat.png">
 
-		\`\`\`ts
-		import { Sanitizer } from 'neosanitize';
-		import * as presets from 'neosanitize/presets';
+  <a>hi</a>
+</p>
+\`\`\`
+	`);
+	const floor = import.meta.og.md(`
+\`\`\`ts
+const s = Sanitizer.builder()
+  .allow('a', ['href', 'onclick'])
+  .build();
 
-		// Build once (compiles the policy), reuse everywhere.
-		const sanitizer = Sanitizer.builder(presets.ugc).allow('img', ['src', 'alt']).build();
-
-		sanitizer.sanitize('<p>hi <img src=x onerror=alert(1)> <script>bad()<\/script></p>');
-		// → '<p>hi <img src="x"> </p>'
-		//   the onerror handler is stripped, <script> is dropped with its content.
-		\`\`\`
-
-		## The inviolable safe baseline
-
-		Even if your allow-list permits them, the baseline **always** strips known-dangerous constructs, mirroring the browser's native \`setHTML()\`. An allow-list can never re-introduce them; only the explicit \`sanitizeUnsafe()\` opts out.
-
-		\`\`\`ts
-		const s = Sanitizer.builder().allow('a', ['href', 'onclick']).build();
-
-		s.sanitize('<a href="javascript:alert(1)" onclick="x()">click</a>');
-		// → '<a>click</a>'   ← javascript: URL and on* handler stripped despite being allow-listed
-		\`\`\`
-
-		Want to know exactly what was removed and why? Use **report mode**:
-
-		\`\`\`ts
-		const { html, removed } = s.sanitizeWithReport('<a href=javascript:alert(1) onclick=x>y</a>');
-		// html    → '<a>y</a>'
-		// removed → [
-		//   { kind: 'url',  name: 'href',    reason: 'dangerous-url'  },
-		//   { kind: 'attr', name: 'onclick', reason: 'event-handler'  },
-		// ]
-		\`\`\`
-
-		## Two engines, one package
-
-		\`\`\`ts
-		// The new engine, browser-faithful WHATWG parser, deny-by-default:
-		import { Sanitizer } from 'neosanitize';
-
-		// A byte-identical drop-in for sanitize-html 2.x, same API, same output:
-		import sanitize from 'neosanitize/legacy';
-		sanitize('<img src=x onerror=alert(1) />', { allowedTags: ['img'], allowedAttributes: { img: ['src'] } });
-		// → '<img src="x" />'   (exactly what sanitize-html produces)
-		\`\`\`
-
-		## Performance
-
-		**Both** engines are faster than the original \`sanitize-html\`, \`legacy\` (a byte-identical streaming drop-in) and \`modern\` (the default, browser-faithful WHATWG engine). Throughput in ops/sec, higher is better (\`pnpm bench:3way\`):
-
-		| Scenario | \`sanitize-html\` | \`legacy\` | \`modern\` |
-		| --- | ---: | ---: | ---: |
-		| xss-attack | 2,022 | 4,745 | 5,095 |
-		| entity-heavy | 973 | 5,149 | 3,600 |
-		| attribute-filtering | 1,492 | 2,906 | 3,695 |
-		| style-filtering | 1,956 | 3,330 | 4,400 |
-		| large-document (113 KB) | 274 | 834 | 561 |
-		| **geomean (13 scenarios)** | **1.00×** | **2.75×** | **2.28×** |
-
-		\`legacy\` is the fastest (a lean \`htmlparser2\`-style port, same output as sanitize-html); \`modern\` is ~2.3× the original *while* doing a full WHATWG parse + tree construction, the price of browser-faithfulness. See the [full performance page](/reference/performance).
-
-		## Bundle size
-
-		| Build | Min+gzip | Min+brotli | Notes |
-		| --- | ---: | ---: | --- |
-		| \`modern\`, browser | ~3.2 KB | **~2.9 KB** | native \`DOMParser\`, no bundled parser |
-		| \`modern\`, Node / default | ~27 KB | ~23 KB | bundled WHATWG parser + full entity table |
-		| \`legacy\` | ~21 KB | ~18 KB | single-file \`sanitize-html\` port |
-
-		> Zero runtime dependencies. ESM. \`sideEffects: false\` with subpath exports, you ship only what you import.
+s.sanitize('<a href="javascript:x()" onclick="x()">hi</a>');
+// → '<a>hi</a>', even though you allowed both
+\`\`\`
+	`);
+	const legacy = import.meta.og.md(`
+\`\`\`ts
+// before
+import sanitize from 'sanitize-html';
+// after: same calls, same output
+import sanitize from 'neosanitize/legacy';
+\`\`\`
 	`);
 </script>
 
 <svelte:head>
-	<title>neosanitize · The browser-faithful HTML sanitizer</title>
+	<title>neosanitize, an HTML sanitizer</title>
 	<meta
 		name="description"
-		content="Zero-dependency, isomorphic HTML sanitizer: a fast, browser-faithful WHATWG engine (deny-by-default) plus a drop-in sanitize-html-compatible legacy engine. ~2.3× faster than sanitize-html, ~3 KB in the browser."
+		content="An HTML sanitizer with no dependencies. It keeps only the tags you allow, parses HTML the way browsers do, runs about {x(three.summary.modern)}× faster than sanitize-html and is about 3 KB in the browser."
 	/>
 </svelte:head>
 
 <div class="ns-home">
 	<section class="ns-hero">
 		<div class="ns-hero__copy">
-			<h1 class="ns-hero__name">neosanitize</h1>
-			<p class="ns-hero__text">The browser-faithful HTML sanitizer</p>
-			<p class="ns-hero__tagline">
-				Zero dependencies. A WHATWG parser that matches the browser, deny-by-default behind an
-				inviolable safe baseline, ~2.3× faster than sanitize-html and ~3 KB in the browser. Plus a
-				byte-identical drop-in for sanitize-html.
+			<div class="ns-hero__labels ns-label">
+				<span>v{pkg.version} · zero dependencies</span>
+				<span>an html sanitizer</span>
+			</div>
+			<h1 class="ns-hero__name ns-display">neosanitize</h1>
+			<p class="ns-hero__sub ns-display">Clean up HTML you didn't write.</p>
+			<p class="ns-hero__lede">
+				Say someone posts a comment with HTML in it. Before it goes on your page, you run it through
+				neosanitize, and it takes out every tag and attribute you didn't allow. It reads HTML the
+				same way browsers do, so HTML that's built to look different to a browser won't fool it.
 			</p>
-			<div class="ns-hero__actions">
-				<a class="ns-btn ns-btn--brand" href="/guide/introduction">Get started</a>
-				<a class="ns-btn" href="/reference/performance">Performance</a>
-				<a class="ns-btn" href="/reference/security">Security model</a>
+			<div class="ns-btns">
+				<a class="ns-btn ns-btn--go" href="/guide/introduction">get started →</a>
+				<a class="ns-btn" href="/drop-in/legacy">coming from sanitize-html?</a>
+				<a class="ns-btn" href="https://github.com/PuruVJ/neosanitize">github ↗</a>
 			</div>
 		</div>
-		<div class="ns-hero__image">
-			<img src="/logo.svg" alt="neosanitize" width="400" height="400" />
+		<div class="ns-hero__art"><Ground piece="hero" eager /></div>
+	</section>
+
+	<section class="ns-row ns-row--3" aria-label="At a glance">
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>install</span><span>npm · pnpm · bun</span></div>
+			<div class="og-body ns-code"><Region of={install} /></div>
+			<p>It works on the server and in the browser. It has no dependencies, so nothing else comes with it.</p>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>speed</span><span>pnpm bench:3way</span></div>
+			<div class="ns-big ns-display">{x(three.summary.modern)}×<small> faster</small></div>
+			<p>
+				than sanitize-html. That's the geomean over {three.scenarios.length} scenarios in Node, and it
+				parses every one of them the way a browser would.
+			</p>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>size</span><span>min + brotli</span></div>
+			<div class="ns-big ns-display">~3<small> KB</small></div>
+			<p>
+				in the browser, because there it uses the browser's own HTML parser. In Node it brings its
+				own parser, and then it's about 23 KB.
+			</p>
 		</div>
 	</section>
 
-	<section class="ns-features" aria-label="Features">
-		{#each features as f (f.title)}
-			<svelte:element
-				this={f.href ? 'a' : 'div'}
-				class={['ns-feature', f.href && 'ns-feature--link']}
-				href={f.href}
-			>
-				<span class="ns-feature__icon" aria-hidden="true">{f.icon}</span>
-				<h2 class="ns-feature__title">{f.title}</h2>
-				<p class="ns-feature__details">{@html f.details}</p>
-			</svelte:element>
-		{/each}
+	<section class="ns-row ns-row--3" aria-label="What it does">
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>your code</span><span>neosanitize/presets</span></div>
+			<div class="og-body ns-code"><Region of={policy} /></div>
+			<p>
+				<code>ugc</code> is a preset for comments and posts. You can add tags to it or take some
+				away.
+			</p>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>in</span><span>what someone sent you</span></div>
+			<div class="og-body ns-code"><Region of={dirty} /></div>
+			<p>A comment with three ways to run someone else's script.</p>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>out</span><span>what you keep</span></div>
+			<div class="og-body ns-code"><Region of={kept} /></div>
+			<p>
+				The <code>onerror</code>, the script and the <code>javascript:</code> link are gone. It can
+				also <a href="/engine/sanitizing#report-mode">tell you what it removed and why</a>.
+			</p>
+		</div>
 	</section>
 
-	<section class="ns-stats" aria-label="At a glance">
-		{#each stats as s (s.value)}
-			<div class="ns-stat">
-				<div class="ns-stat__value">{s.value}</div>
-				<div class="ns-stat__label">
-					<strong>{s.strong}</strong>{s.rest.startsWith(',') ? '' : ' '}{s.rest}
-				</div>
-			</div>
-		{/each}
+	<section class="ns-row ns-row--2" aria-label="Two engines">
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>the main engine</span><span>neosanitize</span></div>
+			<h2 class="ns-block__title ns-display">It removes what you didn't allow</h2>
+			<p>
+				You list the tags and attributes you want, and it removes the rest. A few things it removes
+				even when they're on your list, like scripts, <code>on*</code> handlers and
+				<code>javascript:</code> URLs. The browser's own <code>setHTML()</code> does the same.
+			</p>
+			<div class="og-body ns-code ns-code--gap"><Region of={floor} /></div>
+			<a class="ns-more" href="/engine/sanitizing">how to build a sanitizer →</a>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>the drop-in</span><span>neosanitize/legacy</span></div>
+			<h2 class="ns-block__title ns-display">Already using sanitize-html?</h2>
+			<p>
+				Then you only need to change the import. <code>neosanitize/legacy</code> takes the same
+				options and gives back the same output, byte for byte. It's about
+				{x(three.summary.legacy)}× faster too.
+			</p>
+			<div class="og-body ns-code ns-code--gap"><Region of={legacy} /></div>
+			<a class="ns-more" href="/drop-in/legacy">moving over →</a>
+		</div>
 	</section>
 
-	<div class="og-body ns-home__body">
-		<Region of={body} />
-	</div>
+	<section class="ns-row ns-row--3" aria-label="How we know">
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>parsing</span><span>html5lib tests</span></div>
+			<div class="ns-big ns-display">6946<small> / 6946</small></div>
+			<p>
+				of html5lib's tokenizer tests pass. Those tests check that broken, messy HTML gets read the
+				way the HTML spec says browsers read it.
+			</p>
+			<a class="ns-more" href="/parsing/whatwg-parser">the parser →</a>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>attacks</span><span>fuzzed</span></div>
+			<div class="ns-big ns-display">0<small> bypasses</small></div>
+			<p>
+				in 20,000+ inputs made to break it. The fuzzer also parses the output a second time, to
+				check nothing dangerous shows up then.
+			</p>
+			<a class="ns-more" href="/reference/security">the security model →</a>
+		</div>
+		<div class="ns-block">
+			<div class="ns-block__label ns-label"><span>vs dompurify</span><span>pnpm bench:dompurify</span></div>
+			<div class="ns-big ns-display">{x(purify.browser.summary.neosanitize)}×<small> in chromium</small></div>
+			<p>
+				faster than DOMPurify with the same allow-list (geomean). In Node, where DOMPurify has to
+				run on jsdom, it's {Math.round(purify.node.summary.neosanitize)}× faster.
+			</p>
+			<a class="ns-more" href="/reference/performance">all the numbers →</a>
+		</div>
+	</section>
+
 	<CodeChrome />
 </div>
+
+<style>
+	/* the homepage has no sidebar: the blocks run edge to edge */
+	:global(.og-shell:has(.ns-home) .og-cframe) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	:global(.og-shell:has(.ns-home) .og-cside) {
+		display: none;
+	}
+
+	.ns-hero {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: max(640px, calc(100svh - var(--og-cheader-h)));
+		border-bottom: 1px solid var(--ns-rule);
+		overflow: hidden;
+	}
+	.ns-hero__copy {
+		position: relative;
+		z-index: 1;
+		padding: 1.75rem 1.75rem 0;
+	}
+	.ns-hero__labels {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.ns-hero__name {
+		margin: clamp(2rem, 6vh, 4.5rem) 0 0;
+		font-size: clamp(4.2rem, 14.4vw, 12rem);
+		line-height: 0.86;
+		letter-spacing: -0.045em;
+	}
+	.ns-hero__sub {
+		margin: 0.9rem 0 0;
+		font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+		color: var(--ns-clay-text);
+	}
+	.ns-hero__lede {
+		max-width: 35rem;
+		margin: 1.1rem 0 0;
+		font-size: 1.2rem;
+		line-height: 1.55;
+		color: var(--ns-ink-2);
+	}
+	.ns-btns {
+		display: flex;
+		flex-wrap: wrap;
+		margin-top: 1.6rem;
+	}
+	.ns-btn {
+		padding: 0.6rem 1.1rem;
+		border: 1px solid var(--ns-rule);
+		background: var(--ns-paper);
+		color: var(--ns-ink);
+		font-weight: 500;
+		text-decoration: none;
+		transition: background 0.15s;
+	}
+	.ns-btn + .ns-btn {
+		margin-left: -1px;
+	}
+	.ns-btn:hover {
+		background: var(--ns-paper-2);
+	}
+	.ns-btn--go {
+		background: var(--ns-clay);
+		border-color: var(--ns-clay);
+		color: var(--ns-paper);
+	}
+	.ns-btn--go:hover {
+		background: var(--ns-clay-text);
+	}
+	/* the ground fills the bottom of the hero, edge to edge, and is cut at the sides on narrow screens */
+	.ns-hero__art {
+		margin-top: auto;
+		height: clamp(260px, 30vw, 440px);
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.ns-hero__art :global(img) {
+		width: 100%;
+		min-width: 900px;
+		height: 100%;
+		object-fit: cover;
+		object-position: 70% 100%;
+	}
+
+	.ns-row {
+		display: grid;
+		border-bottom: 1px solid var(--ns-rule);
+	}
+	.ns-row--3 {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.ns-row--2 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.ns-block {
+		display: flex;
+		flex-direction: column;
+		padding: 1.4rem 1.75rem 1.9rem;
+		min-width: 0;
+	}
+	.ns-block + .ns-block {
+		border-left: 1px solid var(--ns-rule);
+	}
+	.ns-block__label {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 1.1rem;
+	}
+	.ns-block p {
+		margin: 0.9rem 0 0;
+		color: var(--ns-ink-2);
+		max-width: 34rem;
+	}
+	.ns-block p :global(code) {
+		font-family: var(--ns-mono);
+		font-size: 0.86em;
+		padding: 0.05em 0.3em;
+		border: 1px solid var(--ns-hair);
+		background: var(--ns-paper-2);
+	}
+	.ns-block p a {
+		color: inherit;
+		text-decoration-color: var(--og-accent-line);
+		text-underline-offset: 3px;
+	}
+	.ns-block__title {
+		margin: 0;
+		font-size: clamp(2rem, 3.2vw, 2.9rem);
+		line-height: 0.95;
+	}
+	.ns-big {
+		font-size: clamp(4rem, 7.5vw, 6.5rem);
+		line-height: 0.9;
+		letter-spacing: -0.04em;
+	}
+	.ns-big small {
+		font-size: 0.32em;
+		letter-spacing: -0.01em;
+		color: var(--ns-clay-text);
+	}
+	.ns-code :global(pre) {
+		margin: 0;
+		font-size: 0.82rem;
+	}
+	.ns-code + p {
+		margin-top: 1rem;
+	}
+	.ns-code--gap {
+		margin-top: 1.1rem;
+	}
+	.ns-more {
+		margin-top: auto;
+		padding-top: 1.1rem;
+		align-self: flex-start;
+		font-family: var(--ns-mono);
+		font-size: 0.82rem;
+		color: var(--ns-ink);
+		text-decoration: underline;
+		text-decoration-color: var(--ns-hair);
+		text-underline-offset: 5px;
+	}
+	.ns-more:hover {
+		color: var(--ns-clay-text);
+		text-decoration-color: var(--ns-clay);
+	}
+
+	@media (max-width: 1000px) {
+		.ns-row--3,
+		.ns-row--2 {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.ns-block + .ns-block {
+			border-left: 0;
+			border-top: 1px solid var(--ns-rule);
+		}
+	}
+	@media (max-width: 640px) {
+		.ns-hero__copy {
+			padding: 1.25rem 1.25rem 0;
+		}
+		.ns-hero__labels span:last-child {
+			display: none;
+		}
+		.ns-block {
+			padding: 1.2rem 1.25rem 1.6rem;
+		}
+		.ns-btn {
+			padding: 0.55rem 0.85rem;
+			font-size: 0.95rem;
+		}
+	}
+</style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// One bar chart per scenario: ops/sec for each contender, the fastest gets the crown.
+	// One bar chart per scenario: ops/sec for each contender, and a tag on the fastest.
 	// Pure markup, rendered on the server: no client JS.
 	type Scenario = { name: string; description?: string; bytes: number; ops: Record<string, number> };
 
@@ -67,7 +67,7 @@
 				</span>
 				<span class="ns-bench-val">
 					{row.ops} ops/s{#if row.mult !== null}<span class="ns-bench-x">{` · ${row.mult}×`}</span
-						>{/if}{#if row.fastest}{' 🏆'}{/if}
+						>{/if}{#if row.fastest}<span class="ns-bench-win">fastest</span>{/if}
 				</span>
 			</div>
 		{/each}
@@ -75,80 +75,95 @@
 {/each}
 
 <style>
+	/* each bar is a strip of the homepage's ground: the colour of its layer, scored with fine lines */
 	.ns-bench-suite {
-		margin: 0 0 1.35rem;
+		margin: 0 0 1.6rem;
 	}
 	.ns-bench-head {
 		display: flex;
 		align-items: baseline;
-		gap: 0.6rem;
-		border-bottom: 1px solid var(--ns-divider, var(--og-border, #e5e5e5));
+		flex-wrap: wrap;
+		gap: 0.3rem 0.7rem;
+		border-bottom: 1px solid var(--ns-rule);
 		padding-bottom: 0.35rem;
-		margin-bottom: 0.55rem;
+		margin-bottom: 0.6rem;
 	}
 	.ns-bench-name {
-		font-family: var(--og-font-mono, ui-monospace, monospace);
-		font-weight: 700;
-		font-size: 0.92rem;
-		color: var(--ns-brand, #8b5cf6);
+		font-family: var(--ns-mono);
+		font-weight: 500;
+		font-size: 0.9rem;
+		color: var(--ns-ink);
 	}
 	.ns-bench-desc {
-		font-size: 0.8rem;
-		color: var(--ns-text-3, var(--og-text-muted, #888));
+		font-family: var(--ns-mono);
+		font-size: 0.75rem;
+		color: var(--ns-ink-3);
 	}
 	.ns-bench-row {
 		display: grid;
-		grid-template-columns: 9rem 1fr 9.5rem;
+		grid-template-columns: 8.5rem minmax(0, 1fr) 12.5rem;
 		align-items: center;
-		gap: 0.7rem;
-		margin: 0.3rem 0;
+		gap: 0.75rem;
+		margin: 0.35rem 0;
 	}
 	.ns-bench-lib {
 		display: flex;
 		align-items: center;
-		font-family: var(--og-font-mono, ui-monospace, monospace);
-		font-size: 0.84rem;
-		color: var(--ns-text-2, var(--og-text-soft, #555));
+		font-family: var(--ns-mono);
+		font-size: 0.82rem;
+		color: var(--ns-ink-2);
 		white-space: nowrap;
 	}
 	.ns-bench-logo {
-		width: 1.3em;
-		height: 1.3em;
-		margin-right: 0.4em;
+		width: 1.15em;
+		height: 1.15em;
+		margin-right: 0.45em;
 		flex: none;
 	}
 	.win .ns-bench-lib {
-		color: var(--ns-brand, #8b5cf6);
-		font-weight: 700;
+		color: var(--ns-ink);
+		font-weight: 500;
 	}
 	.ns-bench-track {
 		position: relative;
-		height: 16px;
-		background: var(--ns-bg-soft, var(--og-bg-soft, #f6f6f7));
-		border: 1px solid var(--ns-divider, var(--og-border, #e5e5e5));
-		border-radius: 3px;
-		overflow: hidden;
+		height: 14px;
+		border-bottom: 1px solid var(--ns-hair);
 	}
 	.ns-bench-fill {
 		position: absolute;
 		inset: 0 auto 0 0;
-		background: var(--bar);
-		border-right: 1px solid color-mix(in oklch, var(--bar) 60%, black);
+		background:
+			repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, 0.16) 3px 4px),
+			var(--bar);
+		border: 1px solid color-mix(in srgb, var(--bar) 60%, var(--ns-ink));
 	}
 	.ns-bench-val {
-		font-family: var(--og-font-mono, ui-monospace, monospace);
-		font-size: 0.84rem;
+		font-family: var(--ns-mono);
+		font-size: 0.8rem;
 		white-space: nowrap;
 		text-align: right;
+		color: var(--ns-ink-2);
 	}
 	.ns-bench-x {
-		color: var(--ns-brand, #8b5cf6);
-		font-weight: 700;
+		color: var(--ns-clay-text);
+		font-weight: 500;
+	}
+	.ns-bench-win {
+		display: inline-block;
+		margin-left: 0.5em;
+		padding: 0 0.35em;
+		border: 1px solid var(--ns-clay);
+		color: var(--ns-clay-text);
+		font-size: 0.7rem;
 	}
 	@media (max-width: 640px) {
 		.ns-bench-row {
-			grid-template-columns: 6.5rem 1fr 7rem;
-			gap: 0.4rem;
+			grid-template-columns: 6.5rem 1fr;
+			gap: 0.2rem 0.5rem;
+		}
+		.ns-bench-val {
+			grid-column: 2;
+			text-align: left;
 		}
 	}
 </style>

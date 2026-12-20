@@ -3,7 +3,7 @@ title: "Legacy"
 redirect_from: legacy
 ---
 
-`neosanitize/legacy` is a **byte-identical, drop-in port of [`sanitize-html`](https://github.com/apostrophecms/sanitize-html) 2.x**, same function signature, same options, same output. It exists so you can migrate off `sanitize-html` (and its `htmlparser2` + `postcss` dependency tree) **with no behaviour change**, then adopt the [main engine](/engine/sanitizing) at your own pace.
+`neosanitize/legacy` is a port of [`sanitize-html`](https://github.com/apostrophecms/sanitize-html) 2.x. You call it the same way, with the same options, and you get the same output, byte for byte. So you can swap it in today and remove `sanitize-html` (and the `htmlparser2` and `postcss` it pulls in) without anything on your site changing. Later, when you have time, you can move to the [main engine](/engine/sanitizing).
 
 ```ts
 import sanitize from 'neosanitize/legacy';
@@ -15,43 +15,43 @@ sanitize('<img src=x onerror=alert(1) />', {
 // → '<img src="x" />'  (exactly what sanitize-html produces)
 ```
 
-## A true drop-in
+## Swapping it in {#a-true-drop-in}
 
-The export is the **default function**, so both module systems get the sanitize function directly, no `.default`, no interop shim:
+The sanitize function is the default export, so ESM and CommonJS both get the function directly. You don't need `.default` or any wrapper:
 
 ```ts
 import sanitize from 'neosanitize/legacy'; // ESM
-const sanitize = require('neosanitize/legacy'); // CommonJS, IS the function
+const sanitize = require('neosanitize/legacy'); // CommonJS, this is the function itself
 ```
 
-To migrate an existing codebase, the import is usually the only line that changes:
+In most projects the import is the only line you change:
 
 ```diff
 - import sanitize from 'sanitize-html';
 + import sanitize from 'neosanitize/legacy';
 ```
 
-The full `sanitize-html` options surface is supported, `allowedTags`, `allowedAttributes`, `allowedClasses`, `allowedSchemes`, `allowedSchemesByTag`, `transformTags`, `exclusiveFilter`, `textFilter`, `nonTextTags`, `selfClosing`, `parser`, and the rest, with the same defaults.
+Every `sanitize-html` option works, with the same defaults: `allowedTags`, `allowedAttributes`, `allowedClasses`, `allowedSchemes`, `allowedSchemesByTag`, `transformTags`, `exclusiveFilter`, `textFilter`, `nonTextTags`, `selfClosing`, `parser`, and the rest.
 
-## Why it matches
+## How I know it matches {#why-it-matches}
 
-The port is verified against the original `sanitize-html` itself with a **differential fuzzer**: millions of randomly generated inputs run through both implementations, and the outputs must be byte-identical. The corpora include the original's own test suite plus adversarial XSS, malformed-markup, entity, CSS, and URL cases. Any divergence is tracked as a fixture under `test/fixtures/*-known-divergences.json`.
+I test the port against the real `sanitize-html` with a differential fuzzer. It makes millions of random inputs, runs each one through both, and fails if the outputs differ by even one byte. The inputs include the original's own test suite, XSS attacks, broken markup, entities, CSS and URLs. The few places where the two still differ are written down as fixtures in `test/fixtures/*-known-divergences.json`.
 
-> Because it mirrors `sanitize-html` exactly, the legacy engine's **security posture and configuration responsibilities are those of `sanitize-html`**, it is frozen to that behaviour by design. For deny-by-default safety and a browser-faithful parse, use the [main engine](/engine/sanitizing).
+> Because it copies `sanitize-html` exactly, it's as safe as `sanitize-html` and no safer, and you still have to get the same config right. I kept it that way on purpose, so it never drifts from what `sanitize-html` does. If you want deny-by-default and a parser that reads HTML like a browser, use the [main engine](/engine/sanitizing).
 
-## Zero dependencies, what we replaced
+## No dependencies, so what replaced them? {#zero-dependencies-what-we-replaced}
 
-The original `sanitize-html` pulls in three parsers. The legacy port reimplements each **inline, with no runtime dependency**:
+The original `sanitize-html` pulls in three parsers. The legacy port has its own version of each one, inside the package:
 
 | Original dependency | What it does there | Our replacement |
 | --- | --- | --- |
-| `htmlparser2` | tokenizes the HTML | a faithful hand-written tokenizer + entity decoder |
+| `htmlparser2` | tokenizes the HTML | a hand-written tokenizer and entity decoder that behave the same |
 | `parse-srcset` | parses `srcset` / `imagesrcset` values | a line-for-line port of its state machine |
 | `postcss` | parses the `style` attribute for `allowedStyles` | a hand-written flat-declaration parser |
 
 ### About `postcss` and the `style` attribute
 
-It's worth being explicit about `postcss`, because it's the heaviest of the three and the most commonly misunderstood. In `sanitize-html`, postcss is **not** part of HTML parsing or security, it exists solely to power `allowedStyles`. For each `style` attribute it parses a synthetic rule and filters the declarations against your allowlist:
+`postcss` is the heaviest of the three, and people often think it does more than it does. In `sanitize-html`, postcss has nothing to do with parsing HTML or with security. It's only there for `allowedStyles`. For each `style` attribute, it wraps the value in a fake CSS rule, parses that, and keeps the properties you allowed:
 
 ```js
 // what sanitize-html does internally:
@@ -60,20 +60,20 @@ const filtered = filterCss(ast, options.allowedStyles); // keep only allowed pro
 value = stringifyStyleAttributes(filtered);             // re-serialize
 ```
 
-A real inline style is always a **flat list of declarations** (`color: red; width: 10px`), so a full stylesheet parser is overkill. We parse that list directly, byte-identical output on every realistic style, and two concrete wins:
+But a real inline style is always a flat list like `color: red; width: 10px`, and you don't need a whole stylesheet parser to read that. So I parse the list directly. The output is the same on every normal style, and it helps in two more ways.
 
-- **`allowedStyles` works in the browser.** The original's postcss path is Node-only; `sanitize-html` itself [warns](https://github.com/apostrophecms/sanitize-html/issues/547) that style parsing "only works in a node environment due to a postcss dependency." Our port has no such limitation.
-- **No ~90 KB of CSS-tooling** in your bundle just to allowlist a handful of properties.
+- **`allowedStyles` works in the browser.** In the original, the postcss path only runs in Node. `sanitize-html` itself [warns](https://github.com/apostrophecms/sanitize-html/issues/547) that style parsing "only works in a node environment due to a postcss dependency." The port doesn't have that limit.
+- **You don't ship ~90 KB of CSS tooling** just to allow a few properties.
 
-The **only** observable differences are on *degenerate* input that never occurs in a real `style` attribute, whole stylesheets, `@media` / `@charset` blocks, nested `{}` rules, or IE hacks crammed into one attribute. Because postcss is a full stylesheet parser, on such junk it builds rule/at-rule nodes and `sanitize-html` emits quirky output like `style="undefined:undefined"`; we simply drop the unparseable value. These cases are catalogued in `test/fixtures/postcss-known-divergences.json`, and the differential fuzzer guards every *realistic* style for exact parity.
+The only differences show up on junk input that never appears in a real `style` attribute: whole stylesheets, `@media` or `@charset` blocks, nested `{}` rules, or IE hacks stuffed into one attribute. postcss is a full stylesheet parser, so on input like that it builds rule nodes, and `sanitize-html` ends up printing odd things like `style="undefined:undefined"`. The port drops the value it can't parse. These cases are listed in `test/fixtures/postcss-known-divergences.json`, and the differential fuzzer checks every realistic style for an exact match.
 
-## When to use which
+## Legacy or main? {#when-to-use-which}
 
 | | `neosanitize` (main) | `neosanitize/legacy` |
 | --- | --- | --- |
-| **Use when** | new code; you want speed, a browser-faithful parse, deny-by-default | dropping in for an existing `sanitize-html` install |
-| **API** | class-only `Sanitizer` builder | functional `sanitize(html, options)` |
-| **Parser** | own WHATWG parser (matches the browser) | `htmlparser2` semantics (matches `sanitize-html`) |
-| **Stability** | evolves (semver) | frozen to `sanitize-html`'s behaviour |
+| **Use it for** | new code, when you want speed, browser-style parsing and deny-by-default | swapping out an existing `sanitize-html` install |
+| **API** | a `Sanitizer` class you build | a function: `sanitize(html, options)` |
+| **Parser** | its own WHATWG parser (matches the browser) | `htmlparser2` rules (matches `sanitize-html`) |
+| **Changes** | keeps improving (with semver) | stays exactly like `sanitize-html` |
 
-The two share **no runtime code**, importing one never pulls in the other.
+They don't share any code, so importing one never pulls in the other.

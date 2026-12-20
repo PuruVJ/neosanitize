@@ -1,33 +1,33 @@
 ---
-title: "parse5 adapter"
+title: "parse5"
 ---
 
-[`parse5`](https://github.com/inikulin/parse5) is the reference WHATWG HTML parser, the one jsdom uses. Reach for it when you want 100% spec-conformant tree construction.
+[`parse5`](https://github.com/inikulin/parse5) is the reference WHATWG HTML parser, the one jsdom uses. Use it when you want the tree to follow the spec exactly.
 
-Our bundled parser passes 100% of the html5lib tokenizer suite but ~95.6% of the tree-construction suite, so on a handful of pathological constructs (deeply misnested formatting, adoption-agency corners) it can differ from a browser. parse5 is more mature and battle-tested on exactly those cases.
+Why would you want that? My built-in parser passes 100% of the html5lib tokenizer tests, but only about 95.6% of the tree-building tests. So on a few really weird inputs, like badly misnested formatting tags, it can build a different tree than a browser would. parse5 is older and gets those cases right.
 
-## Install
+## Install it {#install}
 
-`parse5` is an optional peer dependency. Install it yourself, it is only loaded when you import the adapter.
+`parse5` is an optional peer dependency. You install it yourself, and it only loads when you import the adapter.
 
 ```bash
 npm install parse5
 ```
 
-## Use
+## Use it {#use}
 
 ```ts
 import { Sanitizer } from 'neosanitize';
 import { parse5Adapter } from 'neosanitize/parse5';
 
 const s = Sanitizer.builder(ugc).parser(parse5Adapter).build();
-s.sanitize(html); // same output contract, parsed by parse5
+s.sanitize(html); // same kind of output, but parse5 reads the HTML
 ```
 
-The deny-by-default policy and the inviolable safe baseline are unchanged. Only the parse step is different.
+Your policy and the safe baseline work the same as before.
 
-## Trade-off
+## What it costs {#trade-off}
 
-parse5 runs at roughly half the throughput of the bundled parser (see the [benchmarks](/reference/performance#parser-adapters)). For the vast majority of inputs the two produce identical trees, so use parse5 when conformance on adversarial or degenerate markup matters more than raw speed.
+parse5 runs at about half the speed of the built-in parser (see the [benchmarks](/reference/performance#parser-adapters)). For almost every input the two build the same tree. So pick parse5 only if getting weird markup exactly right matters more to you than speed.
 
-For everyday content the [default parser](/adapters/overview) is the better pick: it is faster, zero-dependency, and already browser-faithful on anything a real document contains.
+For normal content, stick with the [default parser](/adapters/overview). It's faster, it has no dependencies, and it already matches the browser on the HTML real pages have in them.

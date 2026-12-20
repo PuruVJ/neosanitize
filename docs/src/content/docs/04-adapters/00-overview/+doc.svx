@@ -1,24 +1,24 @@
 ---
-title: "Adapter system"
+title: "Adapters"
 redirect_from: adapters
 ---
 
-The main engine separates **parsing** from **policy**. Untrusted HTML is parsed into a plain `{type,name,attrs,children}` tree, and the deny-by-default policy plus serializer run over that tree. The parser is the only pluggable seam, a **parse adapter**, so you can keep the exact same security engine and swap how the HTML is parsed.
+The main engine works in two steps. First it parses the HTML into a plain `{type,name,attrs,children}` tree. Then the policy and the serializer run over that tree. You can swap out the parser with a **parse adapter**. The policy part stays the same no matter which parser you use.
 
 ```ts
 type ParseAdapter = (html: string) => ParentNode;
 ```
 
-Every entry ships an environment-appropriate default, and you can override it per-`Sanitizer` with `.parser(adapter)`.
+Each build picks a default parser for where it runs. You can change it on any `Sanitizer` with `.parser(adapter)`.
 
-## The defaults
+## What you get by default {#the-defaults}
 
 | Entry | Default parser | Why |
 | --- | --- | --- |
-| `neosanitize` (Node) | bundled WHATWG parser (`whatwgAdapter`) | browser-faithful, zero-dependency, fastest |
-| `neosanitize` (browser build) | native `DOMParser` (`domParserAdapter`) | zero parser bytes, byte-for-byte what the user's browser does |
+| `neosanitize` (Node) | the built-in WHATWG parser (`whatwgAdapter`) | reads HTML like a browser, has no dependencies, and is the fastest |
+| `neosanitize` (browser build) | the browser's `DOMParser` (`domParserAdapter`) | ships no parser code, and builds the same tree the user's browser does |
 
-Both are exported, so you can also pass them explicitly:
+Both are exported, so you can pass them in yourself too:
 
 ```ts
 import { Sanitizer } from 'neosanitize';
@@ -29,30 +29,30 @@ import { domParserAdapter } from 'neosanitize/browser';
 const s = Sanitizer.builder(ugc).parser(whatwgAdapter).build();
 ```
 
-Import `whatwgAdapter` from `neosanitize/whatwg-parser`, not from `neosanitize`. In a browser bundle the `.` export resolves to the DOMParser build, which only carries `domParserAdapter`. (For convenience `neosanitize` also re-exports `whatwgAdapter` in Node, but the `neosanitize/whatwg-parser` import works everywhere.)
+Import `whatwgAdapter` from `neosanitize/whatwg-parser`, not from `neosanitize`. In a browser bundle, `neosanitize` points at the DOMParser build, and that build only has `domParserAdapter`. In Node, `neosanitize` does export `whatwgAdapter` too, but the `neosanitize/whatwg-parser` import works in both places.
 
-Pass `null` to restore the environment default: `.parser(null)`.
+To go back to the default for wherever you're running, pass `null`: `.parser(null)`.
 
-## Optional adapters
+## Two more you can add {#optional-adapters}
 
-Two reference parsers are available as separate subpath exports. They are optional peer dependencies: install the one you use, nothing is pulled in otherwise, and the rest of the package stays zero-dependency.
+Two well-known parsers have their own imports. They're optional peer dependencies, so you only install the one you use. The rest of the package still has zero dependencies.
 
-- **[parse5](/adapters/parse5)**, the reference WHATWG parser. Pick it for 100% spec-conformant tree construction.
-- **[htmlparser2](/adapters/htmlparser2)**, very fast and forgiving, the parser `sanitize-html` uses.
+- **[parse5](/adapters/parse5)** is the reference WHATWG parser. Pick it when you want the tree to follow the spec exactly.
+- **[htmlparser2](/adapters/htmlparser2)** is fast and forgiving. It's the parser `sanitize-html` uses.
 
-## Choosing
+## Which one to pick {#choosing}
 
 | Adapter | Spec conformance | Speed | Deps | Use when |
 | --- | --- | --- | --- | --- |
-| `ours` (default) | tokenizer 100%, tree ~95.6% | fastest | none | almost always |
-| [`parse5`](/adapters/parse5) | 100% (reference) | ~0.5× | `parse5` | conformance on degenerate markup matters |
-| [`htmlparser2`](/adapters/htmlparser2) | lenient, not WHATWG | ~0.9× | `htmlparser2` | you want htmlparser2 semantics or speed |
+| built-in (default) | tokenizer 100%, tree ~95.6% | fastest | none | almost always |
+| [`parse5`](/adapters/parse5) | 100% (reference) | ~0.5× | `parse5` | you need really broken HTML parsed exactly to spec |
+| [`htmlparser2`](/adapters/htmlparser2) | forgiving, not WHATWG | ~0.9× | `htmlparser2` | you want it to read HTML the way htmlparser2 does |
 
-The inviolable safe baseline and deny-by-default policy hold regardless of parser. Swapping the adapter never changes what is allowed, only how the input bytes become a tree. See the [benchmarks](/reference/performance#parser-adapters) for the throughput trade-off.
+Whichever parser you use, the safe baseline and your policy still apply. The adapter only changes how the HTML turns into a tree, not what's allowed. The [benchmarks](/reference/performance#parser-adapters) show how much speed each one costs.
 
-## Writing your own
+## Write your own {#writing-your-own}
 
-An adapter is just a function from HTML to the node tree. Build the tree with any parser, mapping it to the `{type,name,attrs,children}` shape (`attrs` is an ordered `[name, value][]`, `namespace` is `'html' | 'svg' | 'mathml'`). See the [WHATWG parser module](/parsing/whatwg-parser) for the exact node types, and the `parse5` / `htmlparser2` adapters in the source for worked examples.
+An adapter is a function that takes HTML and returns the node tree. Use any parser you like and turn its output into the `{type,name,attrs,children}` shape. `attrs` is an ordered `[name, value][]`, and `namespace` is `'html' | 'svg' | 'mathml'`. The [parser page](/parsing/whatwg-parser) has the exact node types, and the `parse5` and `htmlparser2` adapters in the source are good examples to copy from.
 
 ```ts
 import { Sanitizer, type ParseAdapter } from 'neosanitize';

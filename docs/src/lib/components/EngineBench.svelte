@@ -2,20 +2,20 @@
 	import data from '../../../../packages/neosanitize/bench/three-way.json';
 	import BenchBars from './BenchBars.svelte';
 
-	const brand = 'var(--ns-brand, #8b5cf6)';
-	const muted = 'var(--ns-text-3, #888)';
+	const brand = 'var(--ns-clay)';
+	const muted = 'var(--ns-rock)';
 	const order = [
 		{ key: 'original', color: muted },
-		{ key: 'legacy', color: `color-mix(in oklch, ${brand} 55%, ${muted})` },
+		{ key: 'legacy', color: 'var(--ns-sand)' },
 		{ key: 'modern', color: brand },
 	];
 </script>
 
 <div class="ns-bench">
 	<blockquote>
-		<strong>Geomean throughput vs <code>sanitize-html</code> (= 1.00×):</strong>
-		<code>legacy</code> ≈ {data.summary.legacy}× · <code>modern</code> ≈ {data.summary.modern}×.
-		Both engines beat the original across the corpus.
+		With <code>sanitize-html</code> as 1×, the geomean comes out at
+		<strong>{data.summary.legacy}×</strong> for <code>legacy</code> and
+		<strong>{data.summary.modern}×</strong> for the main engine. So both beat the original.
 	</blockquote>
 	<BenchBars scenarios={data.scenarios} {order} base="original" ours={['legacy', 'modern']} />
 	<p class="ns-bench-foot">
