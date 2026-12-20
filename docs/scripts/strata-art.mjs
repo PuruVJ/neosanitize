@@ -86,16 +86,23 @@ function ground({ W, H, top, rainH, seed, thin = 1, pool = true }) {
 	const parts = {};
 	const add = (k, s) => (parts[k] = (parts[k] ?? '') + s);
 
-	// rain: short drops over the right half, a little slanted, and small splashes on the soil
+	// rain: slanted drops across the sky. on the left they only fall low, under the homepage text;
+	// on the right they fill the sky. drops high up are fainter, and some splash on the soil
 	if (rainH) {
-		for (let i = 0; i < 90; i++) {
-			const x = W * 0.42 + r() * W * 0.58;
+		const n = Math.round(W * rainH / 2300);
+		for (let i = 0; i < n; i++) {
+			const x = r() * (W + 60);
 			const y = top - rainH + r() * (rainH - 26);
-			const l = 7 + r() * 11;
-			add('rain', `<path d="M${f1(x)} ${f1(y)}l${f1(-l * 0.22)} ${f1(l)}" stroke-width="${f1(2.2 + r() * 1.3)}"/>`);
+			// how high the rain reaches here: low on the left, rising to the full sky past the middle
+			const t = Math.min(1, Math.max(0, (x - W * 0.3) / (W * 0.25)));
+			const sky = 130 + (rainH - 130) * t * t * (3 - 2 * t);
+			if (y < top - sky) continue;
+			const l = 7 + r() * 13;
+			const o = f1(0.35 + 0.65 * Math.min(1, (y - (top - rainH)) / (rainH * 0.6)));
+			add('rain', `<path d="M${f1(x)} ${f1(y)}l${f1(-l * 0.22)} ${f1(l)}" stroke-width="${f1(2 + r() * 1.4)}" opacity="${o}"/>`);
 		}
-		for (let i = 0; i < 26; i++) {
-			const x = W * 0.45 + r() * W * 0.55;
+		for (let i = 0; i < W / 22; i++) {
+			const x = r() * W;
 			const y = surf(x) - 5;
 			add('rain', `<path d="M${f1(x - 5)} ${f1(y)}q5 -7 10 0" stroke-width="1.8"/>`);
 		}
@@ -184,6 +191,6 @@ async function bake(name, piece, widths) {
 
 await mkdir(out, { recursive: true });
 // the homepage: sky with rain, then the ground down to the bedrock
-await bake('hero', ground({ W: 1440, H: 470, top: 170, rainH: 160, seed: 7 }), [1440, 2880]);
+await bake('hero', ground({ W: 1440, H: 810, top: 510, rainH: 500, seed: 7 }), [1440, 2880]);
 // the foot of every other page: the same ground, squeezed into a band
 await bake('foot', ground({ W: 1440, H: 120, top: 14, rainH: 0, seed: 11, thin: 0.42 }), [1440, 2880]);

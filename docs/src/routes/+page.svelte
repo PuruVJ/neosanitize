@@ -278,12 +278,21 @@ import sanitize from 'neosanitize/legacy';
 	.ns-btn--go:hover {
 		background: var(--ns-clay-text);
 	}
-	/* the ground fills the bottom of the hero, edge to edge, and is cut at the sides on narrow screens */
+	/* the ground fills the bottom of the hero, edge to edge, and is cut at the sides on narrow
+	   screens. the rain above it runs up behind the text and fades out toward the top */
+	.ns-hero {
+		--ground-h: clamp(260px, 30vw, 440px);
+	}
+	.ns-hero__copy {
+		padding-bottom: calc(var(--ground-h) + 1rem);
+	}
 	.ns-hero__art {
-		margin-top: auto;
-		height: clamp(260px, 30vw, 440px);
+		position: absolute;
+		inset: auto 0 0;
+		height: calc(var(--ground-h) + 340px);
 		overflow: hidden;
 		pointer-events: none;
+		mask-image: linear-gradient(to bottom, transparent, #000 45%);
 	}
 	.ns-hero__art :global(img) {
 		width: 100%;
@@ -388,7 +397,7 @@ import sanitize from 'neosanitize/legacy';
 	}
 	@media (max-width: 640px) {
 		.ns-hero__copy {
-			padding: 1.25rem 1.25rem 0;
+			padding: 1.25rem 1.25rem calc(var(--ground-h) + 1rem);
 		}
 		.ns-hero__labels span:last-child {
 			display: none;

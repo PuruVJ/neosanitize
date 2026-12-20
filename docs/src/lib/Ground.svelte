@@ -18,7 +18,7 @@
 	let { piece, eager = false }: { piece: 'hero' | 'foot'; eager?: boolean } = $props();
 
 	const files = {
-		hero: { light: [heroLight1, heroLight2], dark: [heroDark1, heroDark2], h: 470 },
+		hero: { light: [heroLight1, heroLight2], dark: [heroDark1, heroDark2], h: 810 },
 		foot: { light: [footLight1, footLight2], dark: [footDark1, footDark2], h: 120 },
 	};
 	const art = $derived(files[piece]);
