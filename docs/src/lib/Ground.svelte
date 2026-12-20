@@ -2,7 +2,7 @@
 	/**
 	 * The site's one picture: a slice of ground, baked by scripts/strata-art.mjs. Both looks are in
 	 * the page and CSS shows the one that matches the theme, so a theme switch needs no script.
-	 * `hero` is the homepage's ground, `core` the core sample beside its words, `foot` the band at
+	 * `hero` is the homepage's ground, `loom` the loom beside its words, `foot` the band at
 	 * the bottom of every page.
 	 */
 	import heroLight1 from './art/hero-light-1440.webp?url';
@@ -13,19 +13,19 @@
 	import footLight2 from './art/foot-light-2880.webp?url';
 	import footDark1 from './art/foot-dark-1440.webp?url';
 	import footDark2 from './art/foot-dark-2880.webp?url';
-	import coreLight1 from './art/core-light-560.webp?url';
-	import coreLight2 from './art/core-light-1120.webp?url';
-	import coreDark1 from './art/core-dark-560.webp?url';
-	import coreDark2 from './art/core-dark-1120.webp?url';
+	import loomLight1 from './art/loom-light-760.webp?url';
+	import loomLight2 from './art/loom-light-1520.webp?url';
+	import loomDark1 from './art/loom-dark-760.webp?url';
+	import loomDark2 from './art/loom-dark-1520.webp?url';
 
 	// both looks are lazy, even the hero's: a lazy image that's hidden never loads, so only the
 	// look you see gets fetched. `eager` only raises the priority of the one that shows.
-	let { piece, eager = false }: { piece: 'hero' | 'foot' | 'core'; eager?: boolean } = $props();
+	let { piece, eager = false }: { piece: 'hero' | 'foot' | 'loom'; eager?: boolean } = $props();
 
 	const files = {
 		hero: { light: [heroLight1, heroLight2], dark: [heroDark1, heroDark2], w: 1440, h: 810 },
 		foot: { light: [footLight1, footLight2], dark: [footDark1, footDark2], w: 1440, h: 120 },
-		core: { light: [coreLight1, coreLight2], dark: [coreDark1, coreDark2], w: 560, h: 860 },
+		loom: { light: [loomLight1, loomLight2], dark: [loomDark1, loomDark2], w: 760, h: 1100 },
 	};
 	const art = $derived(files[piece]);
 </script>

@@ -90,7 +90,7 @@ import sanitize from 'neosanitize/legacy';
 				<a class="ns-btn" href="https://github.com/PuruVJ/neosanitize">github ↗</a>
 			</div>
 			</div>
-			<div class="ns-core"><Ground piece="core" eager /></div>
+			<div class="ns-core"><Ground piece="loom" eager /></div>
 		</div>
 		<div class="ns-hero__art"><Ground piece="hero" eager /></div>
 	</section>
@@ -347,15 +347,17 @@ import sanitize from 'neosanitize/legacy';
 		padding-bottom: calc(var(--ground-h) * 0.62);
 	}
 
-	/* the core sample stands on the right, its last drop landing on the ground */
+	/* the loom stands on the right, its posts in the ground. it's drawn taller than the hero, so
+	   its threads run on up past the top edge, fading in as they come down */
 	.ns-core {
 		--surface: calc((var(--ground-h) + 340px) * 0.385);
 		position: absolute;
-		right: 9%;
-		bottom: var(--surface);
-		height: min(560px, calc(100% - var(--surface) - 3.5rem));
-		aspect-ratio: 560 / 860;
+		right: 6%;
+		bottom: calc(var(--surface) - 18px);
+		height: min(860px, calc(116% - var(--surface) + 18px));
+		aspect-ratio: 760 / 1100;
 		pointer-events: none;
+		mask-image: linear-gradient(to bottom, transparent 4%, #000 38%);
 	}
 	.ns-core :global(img) {
 		vertical-align: bottom;

@@ -175,97 +175,149 @@ function ground({ W, H, top, rainH, seed, thin = 1, pool = true }) {
 }
 
 /**
- * The core: a cylinder of the same ground, pulled out of it like a drill core. Drops go in at the
- * top, pass down through soil, sand, gravel, clay and rock, and clean water drips out the bottom.
- * It stands on the right of the homepage hero.
+ * The loom: tangled threads come down from above the page, the comb lets each one through in its
+ * place, and below it they're woven into a clean cloth with a paisley in it, the way a Kashmiri
+ * kani shawl follows its pattern script. Bits that don't fit drop off to the side. The threads are
+ * drawn long so they run up off the top of the hero; the page fades them in.
  */
-function core({ W, H, seed }) {
+function loom({ W, H, seed }) {
 	const r = rng(seed);
 	const parts = {};
 	const add = (k, s) => (parts[k] = (parts[k] ?? '') + s);
-	const cx = W / 2;
-	const rx = W * 0.34;
-	const ry = rx * 0.24;
-	const top = H * 0.2;
-	const bot = H * 0.84;
-	const len = bot - top;
-	// the front face bows down like the side of a can
-	const bow = (x) => ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2));
-	const clip = `M${f1(cx - rx)} ${f1(top)}L${f1(cx - rx)} ${f1(bot)}A${f1(rx)} ${f1(ry)} 0 0 0 ${f1(cx + rx)} ${f1(bot)}L${f1(cx + rx)} ${f1(top)}A${f1(rx)} ${f1(ry)} 0 0 1 ${f1(cx - rx)} ${f1(top)}Z`;
+	const postL = W * 0.2;
+	const postR = W * 0.8;
+	const comb = H * 0.5;
+	const clothTop = comb + 34;
+	const clothBot = H * 0.86;
+	const beam = clothBot + 18;
+	const n = 76;
+	const x0 = postL + 30;
+	const step = (postR - 30 - x0) / (n - 1);
+	const warpX = (i) => x0 + i * step;
+	const threadTone = (i) => ['clay', 'sand', 'water', 'clay', 'soil', 'rock', 'sand'][i % 7];
 
-	// a band of curved lines across the front, from a to z of the way down
-	const band = (k, a, z, gap, width, dash = '') => {
-		const phase = r() * 9;
-		for (let d = top + len * a; d < top + len * z; d += gap) {
-			const pts = [];
-			for (let x = cx - rx - 4; x <= cx + rx + 4; x += 6) {
-				pts.push([x, d + bow(x) + 1.6 * Math.sin(x / 31 + phase + d / 40) + (r() - 0.5) * 0.7]);
-			}
-			add(k, `<path d="${line(pts)}" stroke-width="${f1(width)}"${dash ? ` stroke-dasharray="${dash}" stroke-dashoffset="${f1(r() * 200)}"` : ''}/>`);
+	// the threads from above: they start loose and crossing, and straighten as they reach the comb
+	for (let i = 0; i < n; i++) {
+		const ex = warpX(i);
+		const sx = W * 0.5 + (r() - 0.5) * W * 1.1;
+		const ph = r() * 9;
+		const f = 2 + r() * 3;
+		const amp = 40 + r() * 70;
+		const pts = [];
+		for (let y = -10; y <= comb; y += 8) {
+			const t = (y + 10) / (comb + 10);
+			const e = t * t * (3 - 2 * t);
+			const loose = (1 - t) ** 1.6;
+			pts.push([sx + (ex - sx) * e + amp * loose * Math.sin(t * f * Math.PI + ph), y]);
 		}
+		add(`${threadTone(i)}-thread`, `<path d="${line(pts)}" stroke-width="${f1(1.6 + r() * 0.7)}"/>`);
+	}
+	// knots in the tangle
+	for (let i = 0; i < 9; i++) {
+		const x = W * 0.25 + r() * W * 0.5;
+		const y = comb * (0.2 + r() * 0.5);
+		const k0 = 5 + r() * 6;
+		for (let k = k0; k > 1.5; k -= 2.6) add('rock-thread', `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(k)}" ry="${f1(k * 0.8)}" stroke-width="1.8"/>`);
+	}
+
+	// the posts and the comb
+	const post = (x) => {
+		let s = `<path d="M${f1(x - 11)} ${f1(comb - 46)}L${f1(x - 11)} ${H - 4}M${f1(x + 11)} ${f1(comb - 46)}L${f1(x + 11)} ${H - 4}" stroke-width="3.4"/>`;
+		s += `<ellipse cx="${f1(x)}" cy="${f1(comb - 52)}" rx="13" ry="8" stroke-width="3"/>`;
+		return s;
 	};
-	band('soil', 0.02, 0.14, 6, 3.2);
-	band('sand', 0.16, 0.31, 4.6, 2.2, '1.5 6');
-	// gravel: rings packed in their band, squashed onto the curve
-	for (let i = 0; i < 90; i++) {
-		const x = cx - rx + r() * rx * 2;
-		const y = top + len * (0.34 + r() * 0.13) + bow(x);
-		const k0 = 4 + r() * 8;
-		for (let k = k0; k > 1.6; k -= 3) {
-			add('peb', `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(k)}" ry="${f1(k * 0.6)}" stroke-width="1.8"/>`);
+	add('rim', post(postL) + post(postR));
+	for (const x of [postL, postR]) {
+		for (let g = -6; g <= 6; g += 4) {
+			const pts = [];
+			for (let y = comb - 40; y < H - 8; y += 10) pts.push([x + g + 1.2 * Math.sin(y / 23 + g), y]);
+			add('soil-wood', `<path d="${line(pts)}" stroke-width="1.6"/>`);
 		}
 	}
-	band('clay', 0.5, 0.66, 7, 3.6);
-	band('rock', 0.68, 0.86, 10, 5, '70 9 34 8 110 10');
-	band('water-face', 0.88, 1.02, 6.5, 2.6);
-
-	// the top: the cut face of the soil, rings inside the ellipse, and splashes where drops land
-	let cap = '';
-	for (let k = 0.92; k > 0.1; k -= 0.12) {
-		cap += `<ellipse cx="${f1(cx)}" cy="${f1(top)}" rx="${f1(rx * k)}" ry="${f1(ry * k)}" stroke-width="2.6"/>`;
-	}
-	add('soil-cap', cap);
-
-	// the outline: the rim of the cut, the two sides, the bottom curve
-	add(
-		'rim',
-		`<ellipse cx="${f1(cx)}" cy="${f1(top)}" rx="${f1(rx)}" ry="${f1(ry)}" stroke-width="3.4"/>` +
-			`<path d="M${f1(cx - rx)} ${f1(top)}L${f1(cx - rx)} ${f1(bot)}A${f1(rx)} ${f1(ry)} 0 0 0 ${f1(cx + rx)} ${f1(bot)}L${f1(cx + rx)} ${f1(top)}" stroke-width="3.4"/>`
-	);
-
-	// rain falling onto the top
-	for (let i = 0; i < 26; i++) {
-		const x = cx - rx * 0.95 + r() * rx * 1.9;
-		const y = 6 + r() * (top - ry - 30);
-		const l = 9 + r() * 13;
-		add('rain', `<path d="M${f1(x)} ${f1(y)}l${f1(-l * 0.22)} ${f1(l)}" stroke-width="${f1(2.2 + r() * 1.3)}"/>`);
-	}
-	// clean drops out of the bottom, and a ring where they land
-	const out = bot + ry;
-	for (const [dx, dy, l] of [[-2, 8, 16], [1, 36, 12]]) {
-		add('water', `<path d="M${f1(cx + dx)} ${f1(out + dy)}l0 ${l}" stroke-width="3.4"/>`);
-	}
-	for (let k = 8; k < 44; k += 9) {
-		add('water', `<ellipse cx="${f1(cx)}" cy="${f1(H - 12)}" rx="${k}" ry="${f1(k * 0.24)}" stroke-width="1.6"/>`);
+	add('rim', `<path d="M${f1(postL + 11)} ${f1(comb)}L${f1(postR - 11)} ${f1(comb)}M${f1(postL + 11)} ${f1(comb + 22)}L${f1(postR - 11)} ${f1(comb + 22)}" stroke-width="3.2"/>`);
+	for (let i = 0; i <= n; i++) {
+		const x = warpX(i) - step / 2;
+		add('rock-comb', `<path d="M${f1(x)} ${f1(comb + 3)}L${f1(x)} ${f1(comb + 19)}" stroke-width="1.6"/>`);
 	}
 
-	// everything on the front face is cut to the cylinder
-	const inside = ['soil', 'sand', 'peb', 'clay', 'rock'];
-	return { W, H, parts, clip, inside };
+	// the cloth: warp threads straight down, weft over and under them. the weft's colour follows the
+	// pattern: a paisley in rings, and a chain border top and bottom
+	for (let i = 0; i < n; i++) {
+		add(`${threadTone(i)}-warp`, `<path d="M${f1(warpX(i))} ${f1(comb + 22)}L${f1(warpX(i))} ${f1(beam)}" stroke-width="1.6"/>`);
+	}
+	const cx = (postL + postR) / 2;
+	const cy = (clothTop + clothBot) / 2 + 8;
+	const k = (clothBot - clothTop) / 160;
+	// the paisley as a polygon, so a point can be tested against it
+	const boteh = (() => {
+		const segs = [
+			[[0, 60], [-48, 60], [-55, 5], [-22, -22]],
+			[[-22, -22], [2, -42], [30, -48], [22, -82]],
+			[[22, -82], [48, -62], [52, -18], [42, 12]],
+			[[42, 12], [32, 45], [20, 60], [0, 60]],
+		];
+		const pts = [];
+		for (const [a, b, c, d] of segs)
+			for (let t = 0; t < 1; t += 0.05) {
+				const u = 1 - t;
+				pts.push([
+					u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
+					u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1],
+				]);
+			}
+		return pts;
+	})();
+	const inPoly = (x, y, s) => {
+		let c = false;
+		for (let i = 0, j = boteh.length - 1; i < boteh.length; j = i++) {
+			const [xi, yi] = [cx + boteh[i][0] * s, cy + boteh[i][1] * s];
+			const [xj, yj] = [cx + boteh[j][0] * s, cy + boteh[j][1] * s];
+			if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+		}
+		return c;
+	};
+	const ringTones = ['clay', 'sand', 'water', 'clay', 'soil'];
+	const toneAt = (x, y) => {
+		for (let ring = ringTones.length - 1; ring >= 0; ring--) {
+			if (inPoly(x, y, k * (1 - ring * 0.17))) return ringTones[ring];
+		}
+		const edge = Math.min(y - clothTop, clothBot - y);
+		if (edge < 26) {
+			const m = Math.abs(((x - x0) % 26) - 13) + Math.abs(edge - 13);
+			return m < 7 ? 'clay' : m < 10 ? 'sand' : 'soil';
+		}
+		return 'sand';
+	};
+	let row = 0;
+	for (let y = clothTop; y < clothBot; y += 3.8, row++) {
+		for (let i = row % 2; i < n - 1; i += 2) {
+			const x = warpX(i) + step / 2;
+			add(`${toneAt(x, y)}-weft`, `<path d="M${f1(warpX(i) + 0.6)} ${f1(y)}L${f1(warpX(i + 1) - 0.6)} ${f1(y)}" stroke-width="2.6"/>`);
+		}
+	}
+
+	// the cloth beam: the finished cloth wound on a roll at the bottom
+	add('rim', `<path d="M${f1(postL + 11)} ${f1(beam)}L${f1(postR - 11)} ${f1(beam)}M${f1(postL + 11)} ${f1(beam + 28)}L${f1(postR - 11)} ${f1(beam + 28)}" stroke-width="3.2"/>`);
+	for (let y = beam + 5; y < beam + 26; y += 4.5) {
+		add('sand-roll', `<path d="M${f1(postL + 14)} ${f1(y)}L${f1(postR - 14)} ${f1(y)}" stroke-width="2.2"/>`);
+	}
+
+	// what didn't fit: short broken ends dropping off past the right post, and a little heap
+	for (let i = 0; i < 9; i++) {
+		const x = postR + 24 + r() * W * 0.14;
+		const y = comb + 10 + i * ((H - comb - 40) / 9) + r() * 10;
+		const l = 10 + r() * 8;
+		add(['clay', 'rock'][i % 2] + '-bit', `<path d="M${f1(x)} ${f1(y)}q${f1(l * 0.5)} ${f1(-l * 0.4)} ${f1(l)} 0t${f1(l * 0.4)} ${f1(l * 0.5)}" stroke-width="2"/>`);
+	}
+	return { W, H, parts };
 }
 
 async function bake(name, piece, widths) {
 	for (const [look, tones] of Object.entries(LOOKS)) {
-		const tone = (k) => tones[k.replace(/-(cap|face)$/, '')];
+		const tone = (k) => tones[k.split('-')[0]];
 		const used = Object.fromEntries(Object.keys(piece.parts).map((k) => [k, tone(k)]));
 		let body = '';
-		for (const [k, part] of Object.entries(piece.parts)) {
-			const g = group(k, part);
-			// the core's layers are cut to its shape; its water band is too, but not the drips below
-			if (piece.clip && (piece.inside.includes(k) || k === 'water-face')) body += `<g clip-path="url(#core)">${g}</g>`;
-			else body += g;
-		}
-		if (piece.clip) body = `<defs><clipPath id="core"><path d="${piece.clip}"/></clipPath></defs>` + body;
+		for (const [k, part] of Object.entries(piece.parts)) body += group(k, part);
 		const src = svg(piece.W, piece.H, used, body);
 		for (const w of widths) {
 			const png = new Resvg(src, { fitTo: { mode: 'width', value: w } }).render().asPng();
@@ -280,7 +332,7 @@ async function bake(name, piece, widths) {
 await mkdir(out, { recursive: true });
 // the homepage: the ground down to the bedrock, under an empty sky
 await bake('hero', ground({ W: 1440, H: 810, top: 510, rainH: 0, seed: 7 }), [1440, 2880]);
-// the core sample that stands on the right of the homepage hero
-await bake('core', core({ W: 560, H: 860, seed: 5 }), [560, 1120]);
+// the loom that stands on the right of the homepage hero
+await bake('loom', loom({ W: 760, H: 1100, seed: 3 }), [760, 1520]);
 // the foot of every other page: the same ground, squeezed into a band
 await bake('foot', ground({ W: 1440, H: 120, top: 14, rainH: 0, seed: 11, thin: 0.42 }), [1440, 2880]);
