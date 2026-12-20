@@ -15,8 +15,8 @@
 	--ns-sans: 'Instrument Sans Variable', 'Instrument Sans', 'Instrument Fallback', Arial, sans-serif;
 	--ns-mono: 'IBM Plex Mono', 'Plex Mono Fallback', ui-monospace, Menlo, monospace;
 
-	--ns-paper: #f4f3ef;
-	--ns-paper-2: #ebeae4;
+	--ns-paper: #f6f6f4;
+	--ns-paper-2: #ececea;
 	--ns-ink: #0d0d0c;
 	--ns-ink-2: #45443f;
 	--ns-ink-3: #62615a;
@@ -153,7 +153,7 @@ body::after {
 	pointer-events: none;
 	opacity: var(--ns-grain-o);
 	mix-blend-mode: var(--ns-grain-blend);
-	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .45 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 ::selection {
 	background: color-mix(in srgb, var(--ns-clay) 28%, transparent);
@@ -282,7 +282,7 @@ body::after {
 	background: var(--ns-paper);
 }
 .og-search-mark {
-	background: var(--ns-clay-soft);
+	background: color-mix(in srgb, var(--ns-sand) 40%, transparent);
 	color: inherit;
 }
 .og-theme-toggle,
@@ -330,14 +330,22 @@ body::after {
 	color: var(--ns-ink);
 	font-weight: 600;
 }
-/* the chip that slides to the page you're on: a wash of clay with a clay edge */
+/* the page you're on: a plain grey row. It doesn't slide between pages, so nothing streaks
+   across the sidebar while the page changes */
 .og-nav-chip {
 	border-radius: 0;
-	background: var(--ns-clay-soft);
-	box-shadow: inset 3px 0 var(--ns-clay);
+	background: var(--ns-paper-2);
+	box-shadow: none;
+	view-transition-name: none;
 }
 .og-nav-chip::before {
 	display: none;
+}
+/* page changes swap at once, without a cross-fade, so old and new text never show on top of
+   each other */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
 }
 
 /* ---------------------------------------------------------------------------

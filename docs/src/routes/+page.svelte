@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Region } from 'ogygia';
 	import Ground from '$lib/Ground.svelte';
+	import soilLight from '$lib/art/foot-light-1440.webp?url';
+	import soilDark from '$lib/art/foot-dark-1440.webp?url';
 	import three from '../../../packages/neosanitize/bench/three-way.json';
 	import purify from '../../../packages/neosanitize/bench/dompurify.json';
 
@@ -71,13 +73,9 @@ import sanitize from 'neosanitize/legacy';
 	/>
 </svelte:head>
 
-<div class="ns-home">
+<div class="ns-home" style="--soil-light: url({soilLight}); --soil-dark: url({soilDark})">
 	<section class="ns-hero">
 		<div class="ns-hero__copy">
-			<div class="ns-hero__labels ns-label">
-				<span>zero dependencies</span>
-				<span>an html sanitizer</span>
-			</div>
 			<h1 class="ns-hero__name ns-display">neosanitize</h1>
 			<p class="ns-hero__sub ns-display">Clean up HTML you didn't write.</p>
 			<p class="ns-hero__lede">
@@ -96,7 +94,6 @@ import sanitize from 'neosanitize/legacy';
 
 	<div class="ns-sheet">
 		<section class="ns-intro">
-			<p class="ns-label">how it works</p>
 			<h2 class="ns-display">Follow one comment</h2>
 			<p>
 				Here's a comment someone posted on your site, from the moment it shows up to the moment
@@ -106,7 +103,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--a">
 			<div class="ns-text">
-				<p class="ns-label">01 · in</p>
 				<h3 class="ns-display">Someone posts this</h3>
 				<p>
 					It looks like a friendly comment. But the image has an <code>onerror</code>, there's a
@@ -122,7 +118,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--b">
 			<div class="ns-text">
-				<p class="ns-label">02 · your rules</p>
 				<h3 class="ns-display">You say what's allowed</h3>
 				<p>
 					You build a sanitizer once, with the tags and attributes you want. <code>ugc</code> is a
@@ -137,7 +132,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--a">
 			<div class="ns-text">
-				<p class="ns-label">03 · out</p>
 				<h3 class="ns-display">And this is what you keep</h3>
 				<p>
 					The text, the image and the link stay. The <code>onerror</code>, the script and the
@@ -153,7 +147,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--b">
 			<div class="ns-text">
-				<p class="ns-label">04 · always removed</p>
 				<h3 class="ns-display">Some things go even if you allow them</h3>
 				<p>
 					Scripts, <code>on*</code> handlers and <code>javascript:</code> URLs get removed even when
@@ -174,7 +167,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--a">
 			<div class="ns-text">
-				<p class="ns-label">parsing</p>
 				<h3 class="ns-display">It reads HTML like a browser</h3>
 				<p>
 					A lot of attacks use broken HTML that a sanitizer reads one way and the browser reads
@@ -200,7 +192,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--b">
 			<div class="ns-text">
-				<p class="ns-label">speed</p>
 				<h3 class="ns-display">And it's fast</h3>
 				<p>
 					Each number is the geomean over the same {three.scenarios.length} scenarios. Run them
@@ -237,7 +228,6 @@ import sanitize from 'neosanitize/legacy';
 
 		<section class="ns-step ns-step--a">
 			<div class="ns-text">
-				<p class="ns-label">the drop-in</p>
 				<h3 class="ns-display">Change one import</h3>
 				<p>
 					<code>neosanitize/legacy</code> takes the same options as sanitize-html and gives back the
@@ -253,7 +243,6 @@ import sanitize from 'neosanitize/legacy';
 		</section>
 
 		<section class="ns-start">
-			<p class="ns-label">start here</p>
 			<h2 class="ns-display">Try it</h2>
 			<div class="og-body ns-code ns-start__code"><Region of={install} /></div>
 			<div class="ns-btns">
@@ -395,8 +384,7 @@ import sanitize from 'neosanitize/legacy';
 		font-size: clamp(2.6rem, 5vw, 4.2rem);
 		line-height: 0.95;
 	}
-	.ns-intro p:not(.ns-label),
-	.ns-start p:not(.ns-label) {
+	.ns-intro p {
 		margin: 0.9rem 0 0;
 		padding-bottom: 1rem;
 		color: var(--ns-ink-2);
@@ -417,6 +405,7 @@ import sanitize from 'neosanitize/legacy';
 	/* a step: words on one side of the line, the card on the other, a little lower */
 	.ns-step {
 		position: relative;
+		isolation: isolate;
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		column-gap: 1.5rem;
@@ -437,7 +426,26 @@ import sanitize from 'neosanitize/legacy';
 		position: relative;
 		border: 1px solid var(--ns-rule);
 		background: var(--ns-paper);
-		box-shadow: 10px 10px 0 var(--ns-clay-soft);
+	}
+	/* each card sits on a slab of the ground, like a core sample pulled out of it */
+	.ns-card::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 14px -14px -14px 14px;
+		border: 1px solid var(--ns-rule);
+		background: var(--soil) center / cover var(--ns-paper-2);
+	}
+	.ns-home {
+		--soil: var(--soil-light);
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .ns-home {
+			--soil: var(--soil-dark);
+		}
+	}
+	:global(:root[data-theme='dark']) .ns-home {
+		--soil: var(--soil-dark);
 	}
 	.ns-step--a .ns-text {
 		grid-column: 1 / 6;
@@ -457,13 +465,12 @@ import sanitize from 'neosanitize/legacy';
 		line-height: 0.95;
 		letter-spacing: -0.02em;
 	}
-	.ns-text p:not(.ns-label) {
+	.ns-text p {
 		margin: 0.9rem 0 0;
 		color: var(--ns-ink-2);
 		max-width: 30rem;
 	}
-	.ns-text p :global(code),
-	.ns-start p :global(code) {
+	.ns-text p :global(code) {
 		font-family: var(--ns-mono);
 		font-size: 0.86em;
 		padding: 0.05em 0.3em;
@@ -563,7 +570,7 @@ import sanitize from 'neosanitize/legacy';
 		padding-block: 0;
 	}
 	.ns-turn--quiet .ns-turn__line {
-		box-shadow: 10px 10px 0 var(--ns-clay-soft);
+		box-shadow: 10px 10px 0 var(--ns-paper-2);
 	}
 
 	.ns-more {
@@ -621,8 +628,8 @@ import sanitize from 'neosanitize/legacy';
 		.ns-turn {
 			margin-inline: -1.25rem;
 		}
-		.ns-card {
-			box-shadow: 6px 6px 0 var(--ns-clay-soft);
+		.ns-card::before {
+			inset: 8px -8px -8px 8px;
 		}
 		.ns-facts {
 			grid-template-columns: minmax(0, 1fr);
