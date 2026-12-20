@@ -330,7 +330,7 @@ body::after {
 	color: var(--ns-ink);
 	font-weight: 600;
 }
-/* the page you're on: a grey row with a clay edge. It slides to the new page as the page changes */
+/* the page you're on: a grey row with a clay edge */
 .og-nav-chip {
 	border-radius: 0;
 	background: var(--ns-paper-2);
@@ -338,12 +338,6 @@ body::after {
 }
 .og-nav-chip::before {
 	display: none;
-}
-/* the page itself swaps at once, without a cross-fade, so old and new text never show on top of
-   each other. Only the sidebar marker moves */
-::view-transition-old(root),
-::view-transition-new(root) {
-	animation: none;
 }
 
 /* ---------------------------------------------------------------------------

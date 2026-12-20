@@ -8,5 +8,12 @@ import { pairs } from './pairs.js';
 export default defineConfig({
 	// the bench charts and the version badge import JSON from packages/neosanitize
 	server: { fs: { allow: ['..'] } },
-	plugins: [pairs(), ogygia(), content({ markdown: { themes } }), sveltekit()],
+	plugins: [
+		pairs(),
+		// page changes swap at once: the animated swap drew the old page shifted and a stray
+		// sidebar marker in some browsers
+		ogygia({ router: { viewTransitions: false } }),
+		content({ markdown: { themes } }),
+		sveltekit(),
+	],
 });
