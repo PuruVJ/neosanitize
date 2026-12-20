@@ -347,17 +347,17 @@ import sanitize from 'neosanitize/legacy';
 		padding-bottom: calc(var(--ground-h) * 0.62);
 	}
 
-	/* the loom stands on the right, its posts in the ground. it's drawn taller than the hero, so
-	   its threads run on up past the top edge, fading in as they come down */
+	/* the loom stands on the right, on the ground. it's drawn taller than the hero, so
+	   its threads run on up past the top edge, fading in as they come down (the fade is in the
+	   picture) */
 	.ns-core {
 		--surface: calc((var(--ground-h) + 340px) * 0.385);
 		position: absolute;
 		right: 6%;
-		bottom: calc(var(--surface) - 18px);
-		height: min(860px, calc(116% - var(--surface) + 18px));
+		bottom: calc(var(--surface) + 2px);
+		height: min(860px, calc(116% - var(--surface) - 2px));
 		aspect-ratio: 760 / 1100;
 		pointer-events: none;
-		mask-image: linear-gradient(to bottom, transparent 4%, #000 38%);
 	}
 	.ns-core :global(img) {
 		vertical-align: bottom;

@@ -222,15 +222,17 @@ function loom({ W, H, seed }) {
 
 	// the posts and the comb
 	const post = (x) => {
-		let s = `<path d="M${f1(x - 11)} ${f1(comb - 46)}L${f1(x - 11)} ${H - 4}M${f1(x + 11)} ${f1(comb - 46)}L${f1(x + 11)} ${H - 4}" stroke-width="3.4"/>`;
+		let s = `<path d="M${f1(x - 11)} ${f1(comb - 46)}L${f1(x - 11)} ${H - 18}M${f1(x + 11)} ${f1(comb - 46)}L${f1(x + 11)} ${H - 18}" stroke-width="3.4"/>`;
 		s += `<ellipse cx="${f1(x)}" cy="${f1(comb - 52)}" rx="13" ry="8" stroke-width="3"/>`;
+		// a stone block under each post, so the loom stands on the ground rather than in it
+		s += `<path d="M${f1(x - 24)} ${H - 18}L${f1(x + 24)} ${H - 18}L${f1(x + 28)} ${H - 4}L${f1(x - 28)} ${H - 4}Z" stroke-width="3"/>`;
 		return s;
 	};
 	add('rim', post(postL) + post(postR));
 	for (const x of [postL, postR]) {
 		for (let g = -6; g <= 6; g += 4) {
 			const pts = [];
-			for (let y = comb - 40; y < H - 8; y += 10) pts.push([x + g + 1.2 * Math.sin(y / 23 + g), y]);
+			for (let y = comb - 40; y < H - 22; y += 10) pts.push([x + g + 1.2 * Math.sin(y / 23 + g), y]);
 			add('soil-wood', `<path d="${line(pts)}" stroke-width="1.6"/>`);
 		}
 	}
@@ -309,19 +311,22 @@ function loom({ W, H, seed }) {
 		const l = 10 + r() * 8;
 		add(['clay', 'rock'][i % 2] + '-bit', `<path d="M${f1(x)} ${f1(y)}q${f1(l * 0.5)} ${f1(-l * 0.4)} ${f1(l)} 0t${f1(l * 0.4)} ${f1(l * 0.5)}" stroke-width="2"/>`);
 	}
-	return { W, H, parts };
+	return { W, H, parts, fade: [0.04, 0.36] };
 }
 
-async function bake(name, piece, widths) {
+async function bake(name, piece, widths, quality = 70) {
 	for (const [look, tones] of Object.entries(LOOKS)) {
 		const tone = (k) => tones[k.split('-')[0]];
 		const used = Object.fromEntries(Object.keys(piece.parts).map((k) => [k, tone(k)]));
 		let body = '';
 		for (const [k, part] of Object.entries(piece.parts)) body += group(k, part);
+		// a piece that fades in from the top has the fade baked in, so the page needs no mask
+		if (piece.fade)
+			body = `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="${piece.H}" gradientUnits="userSpaceOnUse"><stop offset="${piece.fade[0]}" stop-color="#fff" stop-opacity="0"/><stop offset="${piece.fade[1]}" stop-color="#fff"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${piece.W}" height="${piece.H}"><rect width="${piece.W}" height="${piece.H}" fill="url(#fade)"/></mask></defs><g mask="url(#m)">${body}</g>`;
 		const src = svg(piece.W, piece.H, used, body);
 		for (const w of widths) {
 			const png = new Resvg(src, { fitTo: { mode: 'width', value: w } }).render().asPng();
-			const webp = await sharp(png).webp({ quality: 70, alphaQuality: 85, effort: 6 }).toBuffer();
+			const webp = await sharp(png).webp({ quality, alphaQuality: 85, effort: 6 }).toBuffer();
 			const file = `${name}-${look}-${w}.webp`;
 			await writeFile(new URL(file, out), webp);
 			console.log(`${file.padEnd(28)} ${(webp.length / 1024).toFixed(1)} KB`);
@@ -333,6 +338,6 @@ await mkdir(out, { recursive: true });
 // the homepage: the ground down to the bedrock, under an empty sky
 await bake('hero', ground({ W: 1440, H: 810, top: 510, rainH: 0, seed: 7 }), [1440, 2880]);
 // the loom that stands on the right of the homepage hero
-await bake('loom', loom({ W: 760, H: 1100, seed: 3 }), [760, 1520]);
+await bake('loom', loom({ W: 760, H: 1100, seed: 3 }), [560, 960], 60);
 // the foot of every other page: the same ground, squeezed into a band
 await bake('foot', ground({ W: 1440, H: 120, top: 14, rainH: 0, seed: 11, thin: 0.42 }), [1440, 2880]);

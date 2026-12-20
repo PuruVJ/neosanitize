@@ -13,10 +13,10 @@
 	import footLight2 from './art/foot-light-2880.webp?url';
 	import footDark1 from './art/foot-dark-1440.webp?url';
 	import footDark2 from './art/foot-dark-2880.webp?url';
-	import loomLight1 from './art/loom-light-760.webp?url';
-	import loomLight2 from './art/loom-light-1520.webp?url';
-	import loomDark1 from './art/loom-dark-760.webp?url';
-	import loomDark2 from './art/loom-dark-1520.webp?url';
+	import loomLight1 from './art/loom-light-560.webp?url';
+	import loomLight2 from './art/loom-light-960.webp?url';
+	import loomDark1 from './art/loom-dark-560.webp?url';
+	import loomDark2 from './art/loom-dark-960.webp?url';
 
 	// both looks are lazy, even the hero's: a lazy image that's hidden never loads, so only the
 	// look you see gets fetched. `eager` only raises the priority of the one that shows.
