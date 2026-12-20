@@ -76,6 +76,7 @@ import sanitize from 'neosanitize/legacy';
 <div class="ns-home" style="--soil-light: url({soilLight}); --soil-dark: url({soilDark})">
 	<section class="ns-hero">
 		<div class="ns-hero__copy">
+			<div class="ns-hero__text">
 			<h1 class="ns-hero__name ns-display">neosanitize</h1>
 			<p class="ns-hero__sub ns-display">Clean up HTML you didn't write.</p>
 			<p class="ns-hero__lede">
@@ -88,6 +89,8 @@ import sanitize from 'neosanitize/legacy';
 				<a class="ns-btn" href="/drop-in/legacy">coming from sanitize-html?</a>
 				<a class="ns-btn" href="https://github.com/PuruVJ/neosanitize">github ↗</a>
 			</div>
+			</div>
+			<div class="ns-core"><Ground piece="core" eager /></div>
 		</div>
 		<div class="ns-hero__art"><Ground piece="hero" eager /></div>
 	</section>
@@ -270,10 +273,17 @@ import sanitize from 'neosanitize/legacy';
 		border-bottom: 1px solid var(--ns-rule);
 		overflow: hidden;
 	}
+	/* the words on the left and the comment card on the right, together in the middle of the sky */
 	.ns-hero__copy {
 		position: relative;
 		z-index: 1;
-		padding: 1.75rem 1.75rem 0;
+		flex: 1;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: center;
+		align-content: center;
+		gap: 3rem;
+		padding: 3rem 1.75rem 0;
 	}
 	.ns-hero__labels {
 		display: flex;
@@ -281,8 +291,8 @@ import sanitize from 'neosanitize/legacy';
 		gap: 1rem;
 	}
 	.ns-hero__name {
-		margin: clamp(2rem, 6vh, 4.5rem) 0 0;
-		font-size: clamp(4.2rem, 14.4vw, 12rem);
+		margin: 0;
+		font-size: clamp(4.2rem, 11.5vw, 10.5rem);
 		line-height: 0.86;
 		letter-spacing: -0.045em;
 	}
@@ -329,12 +339,28 @@ import sanitize from 'neosanitize/legacy';
 		background: var(--ns-clay-text);
 	}
 	/* the ground fills the bottom of the hero, edge to edge, and is cut at the sides on narrow
-	   screens. the rain above it runs up behind the text and fades out toward the top */
+	   screens */
 	.ns-hero {
 		--ground-h: clamp(260px, 30vw, 440px);
 	}
 	.ns-hero__copy {
-		padding-bottom: calc(var(--ground-h) + 1rem);
+		padding-bottom: calc(var(--ground-h) * 0.62);
+	}
+
+	/* the core sample stands on the right, its last drop landing on the ground */
+	.ns-core {
+		--surface: calc((var(--ground-h) + 340px) * 0.385);
+		position: absolute;
+		right: 9%;
+		bottom: var(--surface);
+		height: min(560px, calc(100% - var(--surface) - 3.5rem));
+		aspect-ratio: 560 / 860;
+		pointer-events: none;
+	}
+	.ns-core :global(img) {
+		vertical-align: bottom;
+		width: 100%;
+		height: 100%;
 	}
 	.ns-hero__art {
 		position: absolute;
@@ -342,7 +368,6 @@ import sanitize from 'neosanitize/legacy';
 		height: calc(var(--ground-h) + 340px);
 		overflow: hidden;
 		pointer-events: none;
-		mask-image: linear-gradient(to bottom, transparent, #000 45%);
 	}
 	.ns-hero__art :global(img) {
 		width: 100%;
@@ -588,6 +613,16 @@ import sanitize from 'neosanitize/legacy';
 		text-decoration-color: var(--ns-clay);
 	}
 
+	@media (max-width: 1000px) {
+		.ns-hero__copy {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 2.5rem;
+			padding-top: 2rem;
+		}
+		.ns-core {
+			display: none;
+		}
+	}
 	@media (max-width: 900px) {
 		.ns-sheet::before {
 			left: 1.75rem;
@@ -614,7 +649,7 @@ import sanitize from 'neosanitize/legacy';
 	}
 	@media (max-width: 640px) {
 		.ns-hero__copy {
-			padding: 1.25rem 1.25rem calc(var(--ground-h) + 1rem);
+			padding: 1.5rem 1.25rem calc(var(--ground-h) * 0.7);
 		}
 		.ns-hero__labels span:last-child {
 			display: none;

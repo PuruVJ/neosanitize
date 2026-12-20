@@ -62,6 +62,7 @@ const LOOKS = {
 		clay: '#b4532a',
 		rock: '#8f8a82',
 		water: '#4b93b4',
+		rim: '#4a4844',
 	},
 	dark: {
 		rain: '#7d7b74',
@@ -72,6 +73,7 @@ const LOOKS = {
 		clay: '#9e4b28',
 		rock: '#56534e',
 		water: '#3a85aa',
+		rim: '#8a877f',
 	},
 };
 
@@ -172,12 +174,98 @@ function ground({ W, H, top, rainH, seed, thin = 1, pool = true }) {
 	return { H, W, parts };
 }
 
+/**
+ * The core: a cylinder of the same ground, pulled out of it like a drill core. Drops go in at the
+ * top, pass down through soil, sand, gravel, clay and rock, and clean water drips out the bottom.
+ * It stands on the right of the homepage hero.
+ */
+function core({ W, H, seed }) {
+	const r = rng(seed);
+	const parts = {};
+	const add = (k, s) => (parts[k] = (parts[k] ?? '') + s);
+	const cx = W / 2;
+	const rx = W * 0.34;
+	const ry = rx * 0.24;
+	const top = H * 0.2;
+	const bot = H * 0.84;
+	const len = bot - top;
+	// the front face bows down like the side of a can
+	const bow = (x) => ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2));
+	const clip = `M${f1(cx - rx)} ${f1(top)}L${f1(cx - rx)} ${f1(bot)}A${f1(rx)} ${f1(ry)} 0 0 0 ${f1(cx + rx)} ${f1(bot)}L${f1(cx + rx)} ${f1(top)}A${f1(rx)} ${f1(ry)} 0 0 1 ${f1(cx - rx)} ${f1(top)}Z`;
+
+	// a band of curved lines across the front, from a to z of the way down
+	const band = (k, a, z, gap, width, dash = '') => {
+		const phase = r() * 9;
+		for (let d = top + len * a; d < top + len * z; d += gap) {
+			const pts = [];
+			for (let x = cx - rx - 4; x <= cx + rx + 4; x += 6) {
+				pts.push([x, d + bow(x) + 1.6 * Math.sin(x / 31 + phase + d / 40) + (r() - 0.5) * 0.7]);
+			}
+			add(k, `<path d="${line(pts)}" stroke-width="${f1(width)}"${dash ? ` stroke-dasharray="${dash}" stroke-dashoffset="${f1(r() * 200)}"` : ''}/>`);
+		}
+	};
+	band('soil', 0.02, 0.14, 6, 3.2);
+	band('sand', 0.16, 0.31, 4.6, 2.2, '1.5 6');
+	// gravel: rings packed in their band, squashed onto the curve
+	for (let i = 0; i < 90; i++) {
+		const x = cx - rx + r() * rx * 2;
+		const y = top + len * (0.34 + r() * 0.13) + bow(x);
+		const k0 = 4 + r() * 8;
+		for (let k = k0; k > 1.6; k -= 3) {
+			add('peb', `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(k)}" ry="${f1(k * 0.6)}" stroke-width="1.8"/>`);
+		}
+	}
+	band('clay', 0.5, 0.66, 7, 3.6);
+	band('rock', 0.68, 0.86, 10, 5, '70 9 34 8 110 10');
+	band('water-face', 0.88, 1.02, 6.5, 2.6);
+
+	// the top: the cut face of the soil, rings inside the ellipse, and splashes where drops land
+	let cap = '';
+	for (let k = 0.92; k > 0.1; k -= 0.12) {
+		cap += `<ellipse cx="${f1(cx)}" cy="${f1(top)}" rx="${f1(rx * k)}" ry="${f1(ry * k)}" stroke-width="2.6"/>`;
+	}
+	add('soil-cap', cap);
+
+	// the outline: the rim of the cut, the two sides, the bottom curve
+	add(
+		'rim',
+		`<ellipse cx="${f1(cx)}" cy="${f1(top)}" rx="${f1(rx)}" ry="${f1(ry)}" stroke-width="3.4"/>` +
+			`<path d="M${f1(cx - rx)} ${f1(top)}L${f1(cx - rx)} ${f1(bot)}A${f1(rx)} ${f1(ry)} 0 0 0 ${f1(cx + rx)} ${f1(bot)}L${f1(cx + rx)} ${f1(top)}" stroke-width="3.4"/>`
+	);
+
+	// rain falling onto the top
+	for (let i = 0; i < 26; i++) {
+		const x = cx - rx * 0.95 + r() * rx * 1.9;
+		const y = 6 + r() * (top - ry - 30);
+		const l = 9 + r() * 13;
+		add('rain', `<path d="M${f1(x)} ${f1(y)}l${f1(-l * 0.22)} ${f1(l)}" stroke-width="${f1(2.2 + r() * 1.3)}"/>`);
+	}
+	// clean drops out of the bottom, and a ring where they land
+	const out = bot + ry;
+	for (const [dx, dy, l] of [[-2, 8, 16], [1, 36, 12]]) {
+		add('water', `<path d="M${f1(cx + dx)} ${f1(out + dy)}l0 ${l}" stroke-width="3.4"/>`);
+	}
+	for (let k = 8; k < 44; k += 9) {
+		add('water', `<ellipse cx="${f1(cx)}" cy="${f1(H - 12)}" rx="${k}" ry="${f1(k * 0.24)}" stroke-width="1.6"/>`);
+	}
+
+	// everything on the front face is cut to the cylinder
+	const inside = ['soil', 'sand', 'peb', 'clay', 'rock'];
+	return { W, H, parts, clip, inside };
+}
+
 async function bake(name, piece, widths) {
 	for (const [look, tones] of Object.entries(LOOKS)) {
-		const used = Object.fromEntries(Object.keys(piece.parts).map((k) => [k, tones[k]]));
-		const body = Object.entries(piece.parts)
-			.map(([k, s]) => group(k, s))
-			.join('');
+		const tone = (k) => tones[k.replace(/-(cap|face)$/, '')];
+		const used = Object.fromEntries(Object.keys(piece.parts).map((k) => [k, tone(k)]));
+		let body = '';
+		for (const [k, part] of Object.entries(piece.parts)) {
+			const g = group(k, part);
+			// the core's layers are cut to its shape; its water band is too, but not the drips below
+			if (piece.clip && (piece.inside.includes(k) || k === 'water-face')) body += `<g clip-path="url(#core)">${g}</g>`;
+			else body += g;
+		}
+		if (piece.clip) body = `<defs><clipPath id="core"><path d="${piece.clip}"/></clipPath></defs>` + body;
 		const src = svg(piece.W, piece.H, used, body);
 		for (const w of widths) {
 			const png = new Resvg(src, { fitTo: { mode: 'width', value: w } }).render().asPng();
@@ -190,7 +278,9 @@ async function bake(name, piece, widths) {
 }
 
 await mkdir(out, { recursive: true });
-// the homepage: sky with rain, then the ground down to the bedrock
-await bake('hero', ground({ W: 1440, H: 810, top: 510, rainH: 500, seed: 7 }), [1440, 2880]);
+// the homepage: the ground down to the bedrock, under an empty sky
+await bake('hero', ground({ W: 1440, H: 810, top: 510, rainH: 0, seed: 7 }), [1440, 2880]);
+// the core sample that stands on the right of the homepage hero
+await bake('core', core({ W: 560, H: 860, seed: 5 }), [560, 1120]);
 // the foot of every other page: the same ground, squeezed into a band
 await bake('foot', ground({ W: 1440, H: 120, top: 14, rainH: 0, seed: 11, thin: 0.42 }), [1440, 2880]);
