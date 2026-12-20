@@ -3,7 +3,6 @@
 	// the copy buttons on the code blocks, as on every doc page
 	import { CodeChrome } from '@ogygia/content' with { wake: 'load' };
 	import Ground from '$lib/Ground.svelte';
-	import pkg from '../../../packages/neosanitize/package.json';
 	import three from '../../../packages/neosanitize/bench/three-way.json';
 	import purify from '../../../packages/neosanitize/bench/dompurify.json';
 
@@ -78,7 +77,7 @@ import sanitize from 'neosanitize/legacy';
 	<section class="ns-hero">
 		<div class="ns-hero__copy">
 			<div class="ns-hero__labels ns-label">
-				<span>v{pkg.version} · zero dependencies</span>
+				<span>zero dependencies</span>
 				<span>an html sanitizer</span>
 			</div>
 			<h1 class="ns-hero__name ns-display">neosanitize</h1>
